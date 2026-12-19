@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>CPG &amp; Retail Sample Feed</title>
+    <link>https://example.com/sample-feed</link>
+    <description>Synthetic fallback RSS feed for offline testing.</description>
+    <item>
+      <title>Major Grocer Expands Private Label Line Amid Price Sensitivity</title>
+      <link>https://example.com/articles/private-label-expansion</link>
+      <guid>sample-001</guid>
+      <pubDate>Mon, 14 Dec 2026 09:00:00 GMT</pubDate>
+      <description>Store brand snacks gain share as shoppers react to elevated list price inflation.</description>
+    </item>
+    <item>
+      <title>Beverage Maker Increases Promo Frequency to Lift Volume</title>
+      <link>https://example.com/articles/beverage-promo-lift</link>
+      <guid>sample-002</guid>
+      <pubDate>Tue, 15 Dec 2026 12:30:00 GMT</pubDate>
+      <description>Targeted discount and coupon campaigns aim to restore consumer demand and basket size.</description>
+    </item>
+    <item>
+      <title>Port Delays Pressure Holiday Supply Chain Lead Times</title>
+      <link>https://example.com/articles/supply-chain-lead-times</link>
+      <guid>sample-003</guid>
+      <pubDate>Wed, 16 Dec 2026 15:45:00 GMT</pubDate>
+      <description>Higher freight costs and tighter inventory buffers affect retail replenishment schedules.</description>
+    </item>
+  </channel>
+</rss>

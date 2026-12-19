@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPG Market Pulse — Daily Executive Digest</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1f2937; background: #f8fafc; margin: 0; padding: 24px; line-height: 1.5; }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    header { margin-bottom: 20px; }
+    h1 { font-size: 1.6rem; margin: 0 0 4px; color: #0f172a; }
+    h2 { font-size: 1.15rem; margin: 24px 0 10px; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .as-of { color: #64748b; font-size: 0.9rem; margin: 0; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+    .kpi { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; }
+    .kpi .label { font-size: 0.78rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.5rem; font-weight: 600; color: #0f172a; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 8px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 0.92rem; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+    .card h3 { margin: 0 0 4px; font-size: 1.02rem; }
+    .card a { color: #1d4ed8; text-decoration: none; }
+    .card a:hover { text-decoration: underline; }
+    .meta { margin: 0 0 8px; font-size: 0.82rem; color: #64748b; }
+    .tags { margin: 0 0 8px; }
+    .tag { display: inline-block; background: #e0f2fe; color: #0369a1; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; margin-right: 4px; }
+    .summary { margin: 0; font-size: 0.92rem; color: #334155; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>CPG Market Pulse &mdash; Daily Executive Digest</h1>
+      <p class="as-of">As of (UTC): 2026-12-19T21:11:30Z</p>
+    </header>
+    <section class="kpis">
+      <div class="kpi"><div class="label">Current 7d</div><div class="val">3</div></div>
+      <div class="kpi"><div class="label">Prior 7d</div><div class="val">0</div></div>
+      <div class="kpi"><div class="label">Delta</div><div class="val">+3</div></div>
+      <div class="kpi"><div class="label">Total Stored</div><div class="val">3</div></div>
+    </section>
+    <h2>Keyword Bucket Signals</h2>
+    <table>
+      <thead>
+        <tr><th>Bucket</th><th class="num">Current 7d</th><th class="num">Prior 7d</th><th class="num">Delta</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>pricing</td>
+          <td class="num">1</td>
+          <td class="num">0</td>
+          <td class="num">+1</td>
+        </tr>
+
+        <tr>
+          <td>promo</td>
+          <td class="num">1</td>
+          <td class="num">0</td>
+          <td class="num">+1</td>
+        </tr>
+
+        <tr>
+          <td>private_label</td>
+          <td class="num">1</td>
+          <td class="num">0</td>
+          <td class="num">+1</td>
+        </tr>
+
+        <tr>
+          <td>supply_chain</td>
+          <td class="num">1</td>
+          <td class="num">0</td>
+          <td class="num">+1</td>
+        </tr>
+
+        <tr>
+          <td>consumer_demand</td>
+          <td class="num">1</td>
+          <td class="num">0</td>
+          <td class="num">+1</td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>Signal Feed</h2>
+    
+        <article class="card">
+          <h3><a href="https://example.com/articles/supply-chain-lead-times" target="_blank" rel="noopener">Port Delays Pressure Holiday Supply Chain Lead Times</a></h3>
+          <p class="meta">2026-12-16 &middot; sample_feed &middot; current_7d</p>
+          <p class="tags"><span class="tag">supply_chain</span></p>
+          <p class="summary">Higher freight costs and tighter inventory buffers affect retail replenishment schedules.</p>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://example.com/articles/beverage-promo-lift" target="_blank" rel="noopener">Beverage Maker Increases Promo Frequency to Lift Volume</a></h3>
+          <p class="meta">2026-12-15 &middot; sample_feed &middot; current_7d</p>
+          <p class="tags"><span class="tag">consumer_demand</span> <span class="tag">promo</span></p>
+          <p class="summary">Targeted discount and coupon campaigns aim to restore consumer demand and basket size.</p>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://example.com/articles/private-label-expansion" target="_blank" rel="noopener">Major Grocer Expands Private Label Line Amid Price Sensitivity</a></h3>
+          <p class="meta">2026-12-14 &middot; sample_feed &middot; current_7d</p>
+          <p class="tags"><span class="tag">pricing</span> <span class="tag">private_label</span></p>
+          <p class="summary">Store brand snacks gain share as shoppers react to elevated list price inflation.</p>
+        </article>
+  </div>
+</body>
+</html>

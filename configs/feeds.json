@@ -1,0 +1,27 @@
+{
+  "feeds": [
+    {
+      "name": "retail_news_placeholder_1",
+      "url": "https://example.com/feeds/retail-cpg-1.rss",
+      "category": "retail"
+    },
+    {
+      "name": "cpg_news_placeholder_2",
+      "url": "https://example.com/feeds/retail-cpg-2.rss",
+      "category": "cpg"
+    },
+    {
+      "name": "supply_chain_placeholder_3",
+      "url": "https://example.com/feeds/retail-cpg-3.rss",
+      "category": "supply_chain"
+    }
+  ],
+  "fallback_feed": "tests/fixtures/sample_feed.xml",
+  "keyword_buckets": {
+    "pricing": ["price", "pricing", "inflation", "list price", "markdown", "margin"],
+    "promo": ["promo", "promotion", "discount", "coupon", "rebate", "deal"],
+    "private_label": ["private label", "store brand", "own brand", "white label"],
+    "supply_chain": ["supply chain", "logistics", "freight", "inventory", "shortage", "lead time"],
+    "consumer_demand": ["demand", "volume", "traffic", "basket", "sentiment", "spending"]
+  }
+}
