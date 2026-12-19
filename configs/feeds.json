@@ -1,27 +1,110 @@
 {
   "feeds": [
     {
-      "name": "retail_news_placeholder_1",
-      "url": "https://example.com/feeds/retail-cpg-1.rss",
+      "name": "retail_dive",
+      "label": "Retail Dive",
+      "url": "https://www.retaildive.com/feeds/news/",
       "category": "retail"
     },
     {
-      "name": "cpg_news_placeholder_2",
-      "url": "https://example.com/feeds/retail-cpg-2.rss",
+      "name": "grocery_dive",
+      "label": "Grocery Dive",
+      "url": "https://www.grocerydive.com/feeds/news",
+      "category": "grocery"
+    },
+    {
+      "name": "food_dive",
+      "label": "Food Dive",
+      "url": "https://www.fooddive.com/feeds/news",
       "category": "cpg"
     },
     {
-      "name": "supply_chain_placeholder_3",
-      "url": "https://example.com/feeds/retail-cpg-3.rss",
+      "name": "supply_chain_dive",
+      "label": "Supply Chain Dive",
+      "url": "https://www.supplychaindive.com/feeds/news/",
       "category": "supply_chain"
     }
   ],
   "fallback_feed": "tests/fixtures/sample_feed.xml",
+  "retailer_entities": {
+    "Walmart": ["walmart", "sam's club", "sams club"],
+    "Target": ["target"],
+    "Kroger": ["kroger", "albertsons-kroger", "king soopers", "fred meyer", "ralphs"],
+    "Costco": ["costco", "kirkland signature"],
+    "Aldi": ["aldi"],
+    "Amazon": ["amazon", "whole foods", "prime day"],
+    "Dollar General": ["dollar general"]
+  },
   "keyword_buckets": {
-    "pricing": ["price", "pricing", "inflation", "list price", "markdown", "margin"],
-    "promo": ["promo", "promotion", "discount", "coupon", "rebate", "deal"],
-    "private_label": ["private label", "store brand", "own brand", "white label"],
-    "supply_chain": ["supply chain", "logistics", "freight", "inventory", "shortage", "lead time"],
-    "consumer_demand": ["demand", "volume", "traffic", "basket", "sentiment", "spending"]
+    "pricing": [
+      "price",
+      "pricing",
+      "inflation",
+      "list price",
+      "markdown",
+      "margin",
+      "deflation",
+      "cost increase",
+      "value tier"
+    ],
+    "promo": [
+      "promo",
+      "promotion",
+      "promotional",
+      "discount",
+      "coupon",
+      "rebate",
+      "deal",
+      "rollback",
+      "loyalty",
+      "clearance"
+    ],
+    "private_label": [
+      "private label",
+      "store brand",
+      "own brand",
+      "white label",
+      "house brand",
+      "store-brand",
+      "private-label"
+    ],
+    "supply_chain": [
+      "supply chain",
+      "logistics",
+      "freight",
+      "inventory",
+      "shortage",
+      "lead time",
+      "port",
+      "warehouse",
+      "fulfillment",
+      "cold chain",
+      "distribution"
+    ],
+    "consumer_demand": [
+      "demand",
+      "volume",
+      "traffic",
+      "basket",
+      "sentiment",
+      "spending",
+      "foot traffic",
+      "same-store",
+      "comp sales",
+      "shopper"
+    ],
+    "tariffs_trade": [
+      "tariff",
+      "tariffs",
+      "trade",
+      "import",
+      "export",
+      "customs",
+      "duty",
+      "duties",
+      "nearshoring",
+      "border",
+      "sanction"
+    ]
   }
 }
