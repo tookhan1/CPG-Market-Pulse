@@ -1,4 +1,4 @@
-# cpg-market-pulse-agent
+# CPG-Market-Pulse-Agent
 
 Automated **CPG Market Intelligence & Signal Pipeline** that ingests 4 live public retail/CPG RSS feeds, normalizes and deduplicates syndicated articles in SQLite, tags commercial themes and retailers, scores sentiment and 7-day spike velocity, verifies every executive citation against the database, and publishes a self-contained dark-slate interactive dashboard to **GitHub Pages**.
 
