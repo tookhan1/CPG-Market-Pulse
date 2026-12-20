@@ -1,12 +1,12 @@
 # CPG Market Pulse — Executive Intelligence Brief
 
-**Mode:** `LIVE` | **Feed Health:** `4/4 OK` | **Updated:** `Dec 20, 2026 · 01:03 UTC`
+**Mode:** `LIVE` | **Feed Health:** `4/4 OK` | **Updated:** `Dec 20, 2026 · 01:28 UTC`
 
 ## KPI Scorecard
 
 | Metric | Value | Detail |
 | :--- | ---: | :--- |
-| Current 7d Signals | 39 | +39 vs Prior 7d (0) |
+| Current Weekly Signals (7d) | 39 | +39 vs Prior week (0) |
 | Active Spike Buckets | 0 | Cold-start baseline (awaiting prior 7d history) |
 | Top Mentioned Retailer | 3-way tie (3) | Amazon, Kroger, Walmart · 3 mentions each |
 | Total Deduplicated Archive | 39 | 5 risk alerts · 24 untagged |

@@ -586,7 +586,7 @@ def analyze_dataset(
         else:
             raw_brief = deterministic_executive_brief(tagged_items, top_n=3)
             synthesis_mode = "deterministic_fallback"
-            synthesis_note = "GEMINI_API_KEY not set; used deterministic fallback."
+            synthesis_note = "Synthesis: Deterministic rules (optional GEMINI_API_KEY not configured)"
     else:
         raw_brief = deterministic_executive_brief(tagged_items, top_n=3)
 

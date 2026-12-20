@@ -231,6 +231,37 @@ def render_markdown(digest: dict) -> str:
     untagged_count = digest.get("untagged_count", 0)
     bucket_hit_total = digest.get("bucket_hit_total", sum(b["current_7d"] for b in digest["buckets"]))
 
+    if digest["feed_health"]:
+        health_rows_html = "\n".join(
+            f"""
+        <tr>
+          <td>{html.escape(_pretty_label(h['feed_name']))}</td>
+          <td><a class="health-url" href="{_safe_href(h['feed_url'])}" target="_blank" rel="noopener noreferrer">{html.escape(h['feed_url'])}</a></td>
+          <td><span class="status {'status-steady' if h['status'] == 'ok' else 'status-error'}">{'OK' if h['status'] == 'ok' else 'ERROR'}</span></td>
+          <td class="num">{h['item_count']}</td>
+          <td class="num">{html.escape(_fmt_human_utc(h['fetched_at']))}</td>
+        </tr>"""
+            for h in digest["feed_health"]
+        )
+        feed_health_panel_body = f"""
+      <div style="overflow-x:auto;">
+        <table class="health-table">
+          <thead>
+            <tr>
+              <th>Feed</th>
+              <th>RSS URL</th>
+              <th>Status</th>
+              <th class="num">Items</th>
+              <th class="num">Last Fetched (UTC)</th>
+            </tr>
+          </thead>
+          <tbody>{health_rows_html}
+          </tbody>
+        </table>
+      </div>"""
+    else:
+        feed_health_panel_body = '<p class="empty-note">No feed health telemetry recorded for this run.</p>'
+
     lines = [
         "# CPG Market Pulse — Executive Intelligence Brief",
         "",
@@ -240,7 +271,7 @@ def render_markdown(digest: dict) -> str:
         "",
         "| Metric | Value | Detail |",
         "| :--- | ---: | :--- |",
-        f"| Current 7d Signals | {digest['current_7d']} | {_fmt_delta(digest['delta'])} vs Prior 7d ({digest['prior_7d']}) |",
+        f"| Current Weekly Signals (7d) | {digest['current_7d']} | {_fmt_delta(digest['delta'])} vs Prior week ({digest['prior_7d']}) |",
         f"| Active Spike Buckets | {digest['spike_buckets']} | {spike_detail} |",
         f"| Top Mentioned Retailer | {digest['top_retailer']['name']} | {top_retailer_detail} |",
         f"| Total Deduplicated Archive | {digest['total_items']} | {digest['sentiments']['risk_alert']} risk alerts · {untagged_count} untagged |",
@@ -393,6 +424,37 @@ def render_html(digest: dict) -> str:
     )
     untagged_count = digest.get("untagged_count", 0)
     bucket_hit_total = digest.get("bucket_hit_total", sum(b["current_7d"] for b in digest["buckets"]))
+
+    if digest["feed_health"]:
+        health_rows_html = "\n".join(
+            f"""
+        <tr>
+          <td>{html.escape(_pretty_label(h['feed_name']))}</td>
+          <td><a class="health-url" href="{_safe_href(h['feed_url'])}" target="_blank" rel="noopener noreferrer">{html.escape(h['feed_url'])}</a></td>
+          <td><span class="status {'status-steady' if h['status'] == 'ok' else 'status-error'}">{'OK' if h['status'] == 'ok' else 'ERROR'}</span></td>
+          <td class="num">{h['item_count']}</td>
+          <td class="num">{html.escape(_fmt_human_utc(h['fetched_at']))}</td>
+        </tr>"""
+            for h in digest["feed_health"]
+        )
+        feed_health_panel_body = f"""
+      <div style="overflow-x:auto;">
+        <table class="health-table">
+          <thead>
+            <tr>
+              <th>Feed</th>
+              <th>RSS URL</th>
+              <th>Status</th>
+              <th class="num">Items</th>
+              <th class="num">Last Fetched (UTC)</th>
+            </tr>
+          </thead>
+          <tbody>{health_rows_html}
+          </tbody>
+        </table>
+      </div>"""
+    else:
+        feed_health_panel_body = '<p class="empty-note">No feed health telemetry recorded for this run.</p>'
 
     bucket_rows = "\n".join(
         f"""
@@ -561,6 +623,33 @@ def render_html(digest: dict) -> str:
     .pill-ok {{ background: var(--accent-soft); color: var(--accent); border-color: rgba(56, 189, 248, 0.35); }}
     .pill-warn {{ background: rgba(245, 158, 11, 0.14); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }}
     .pill-err {{ background: rgba(248, 113, 113, 0.14); color: var(--red); border-color: rgba(248, 113, 113, 0.35); }}
+    .pill-btn {{
+      font-family: inherit;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease;
+    }}
+    .pill-btn:hover {{ filter: brightness(1.15); }}
+    .pill-btn:focus-visible {{ outline: 2px solid var(--accent); outline-offset: 2px; }}
+    .health-panel {{
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: -12px 0 22px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+    }}
+    .health-panel[hidden] {{ display: none; }}
+    .health-panel-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }}
+    .health-panel-head h2 {{ font-size: 0.92rem; }}
+    .health-table td, .health-table th {{ padding: 7px 10px; font-size: 0.8rem; }}
+    .health-url {{ color: var(--accent); text-decoration: none; word-break: break-all; }}
+    .health-url:hover {{ text-decoration: underline; }}
+    .status-error {{ background: rgba(248, 113, 113, 0.18); color: var(--red); }}
     .timestamp {{
       font-size: 0.78rem;
       color: var(--text-muted);
@@ -861,16 +950,24 @@ def render_html(digest: dict) -> str:
       </div>
       <div class="status-strip">
         <span class="badge {mode_class}">{html.escape(digest['run_mode'])}</span>
-        <span class="pill {health_class}">{digest['feeds_ok']}/{digest['feeds_total']} Feeds OK</span>
+        <button type="button" id="feed-health-toggle" class="pill pill-btn {health_class}" aria-expanded="false" aria-controls="feed-health-panel">{digest['feeds_ok']}/{digest['feeds_total']} Feeds OK</button>
         <span class="timestamp">Updated {html.escape(human_ts)}</span>
       </div>
     </header>
 
+    <section id="feed-health-panel" class="health-panel" aria-label="Feed Health Details" hidden>
+      <div class="health-panel-head">
+        <h2>Feed Health Details ({digest['feeds_ok']}/{digest['feeds_total']} OK)</h2>
+        <span class="panel-sub">Click pill again or press Esc to close</span>
+      </div>
+      {feed_health_panel_body}
+    </section>
+
     <section class="kpis" aria-label="Key Performance Indicators">
       <div class="kpi">
-        <div class="label">Current 7d Signals</div>
+        <div class="label">Current Weekly Signals (7d)</div>
         <div class="val kpi-accent">{digest['current_7d']}</div>
-        <div class="sub">{html.escape(_fmt_delta(digest['delta']))} vs Prior 7d ({digest['prior_7d']})</div>
+        <div class="sub">{html.escape(_fmt_delta(digest['delta']))} vs Prior week ({digest['prior_7d']})</div>
       </div>
       <div class="kpi">
         <div class="label">Active Spike Buckets</div>
@@ -904,6 +1001,7 @@ def render_html(digest: dict) -> str:
           <span class="panel-sub">Word-boundary matched entities</span>
         </div>
         {retailer_svg}
+        <p class="chart-note">Tracking 7 major U.S. grocery, mass, club, and value retailers (Walmart, Amazon, Costco, Kroger, Target, Aldi, Dollar General). A value of 0 indicates no headline/summary mentions matched this period, not missing tracking.</p>
       </div>
     </section>
 
@@ -1026,6 +1124,24 @@ def render_html(digest: dict) -> str:
 
       if (searchInput) {{
         searchInput.addEventListener("input", applyFilters);
+      }}
+
+      var healthToggle = document.getElementById("feed-health-toggle");
+      var healthPanel = document.getElementById("feed-health-panel");
+      if (healthToggle && healthPanel) {{
+        function setHealthOpen(open) {{
+          healthPanel.hidden = !open;
+          healthToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        }}
+        healthToggle.addEventListener("click", function () {{
+          setHealthOpen(healthPanel.hidden);
+        }});
+        document.addEventListener("keydown", function (ev) {{
+          if (ev.key === "Escape" && !healthPanel.hidden) {{
+            setHealthOpen(false);
+            healthToggle.focus();
+          }}
+        }});
       }}
     }})();
   </script>

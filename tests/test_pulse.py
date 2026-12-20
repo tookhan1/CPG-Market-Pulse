@@ -486,3 +486,78 @@ def test_untagged_count_and_no_publix_references() -> None:
         content = (ROOT_DIR / rel).read_text(encoding="utf-8").lower()
         assert "publix" not in content
 
+
+def test_ux_clarifications_feed_health_panel_and_copy() -> None:
+    config = fetch_feeds.load_config(ROOT_DIR / "configs" / "feeds.json")
+    as_of = datetime(2026, 12, 19, 21, 35, 0, tzinfo=timezone.utc)
+    feed_health = [
+        {
+            "feed_name": "retail_dive",
+            "feed_url": "https://www.retaildive.com/feeds/news/",
+            "status": "ok",
+            "item_count": 10,
+            "error_message": "",
+            "fetched_at": "2026-12-19T21:30:00Z",
+            "mode": "live",
+        },
+        {
+            "feed_name": "food_dive",
+            "feed_url": "https://www.fooddive.com/feeds/news",
+            "status": "error",
+            "item_count": 0,
+            "error_message": "timeout",
+            "fetched_at": "2026-12-19T21:30:00Z",
+            "mode": "live",
+        },
+    ]
+    items = [
+        {
+            "title": "Walmart cuts prices on pantry staples",
+            "summary": "Value push accelerates.",
+            "link": "https://www.retaildive.com/news/walmart-value",
+            "source": "retail_dive",
+            "published_utc": "2026-12-18T10:00:00Z",
+        }
+    ]
+    with patch.dict("os.environ", {"GEMINI_API_KEY": ""}, clear=False):
+        digest = analyze_signals.analyze_dataset(
+            items=items,
+            config=config,
+            feed_health=feed_health,
+            as_of=as_of,
+            mode="gemini",
+        )
+
+    assert (
+        digest["synthesis_note"]
+        == "Synthesis: Deterministic rules (optional GEMINI_API_KEY not configured)"
+    )
+
+    html_out = build_digest.render_html(digest)
+    md_out = build_digest.render_markdown(digest)
+
+    # 1. Clickable feed-health toggle + panel with URL, status badge, item count, friendly UTC, Esc handler
+    assert 'id="feed-health-toggle"' in html_out
+    assert 'id="feed-health-panel"' in html_out
+    assert "https://www.retaildive.com/feeds/news/" in html_out
+    assert "Dec 19, 2026 · 21:30 UTC" in html_out
+    assert ">OK<" in html_out
+    assert ">ERROR<" in html_out
+    assert "Escape" in html_out
+
+    # 2. Clearer KPI & synthesis wording
+    assert "Current Weekly Signals (7d)" in html_out
+    assert "+1 vs Prior week (0)" in html_out
+    assert "Current Weekly Signals (7d)" in md_out
+    assert "+1 vs Prior week (0)" in md_out
+    assert "Synthesis: Deterministic rules (optional GEMINI_API_KEY not configured)" in html_out
+
+    # 3. Retailer tracking footnote
+    assert (
+        "Tracking 7 major U.S. grocery, mass, club, and value retailers "
+        "(Walmart, Amazon, Costco, Kroger, Target, Aldi, Dollar General). "
+        "A value of 0 indicates no headline/summary mentions matched this period, not missing tracking."
+    ) in html_out
+    assert "https://cdn." not in html_out.lower()
+    assert "publix" not in html_out.lower()
+
