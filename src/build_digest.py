@@ -97,6 +97,14 @@ def _pretty_label(slug: str) -> str:
     return slug.replace("_", " ").title()
 
 
+def _fmt_human_utc(ts_str: str) -> str:
+    """Format an ISO-8601 UTC timestamp cleanly for display headers (e.g. Dec 19, 2026 · 21:35 UTC)."""
+    dt = parse_utc(ts_str)
+    if dt is None:
+        return ts_str
+    return f"{dt.strftime('%b')} {dt.day}, {dt.year} · {dt.strftime('%H:%M')} UTC"
+
+
 def _safe_href(url: str) -> str:
     val = (url or "").strip()
     if val.startswith("https://") or val.startswith("http://"):
@@ -131,6 +139,7 @@ def render_bucket_svg(buckets: list[dict]) -> str:
             "ELEVATED": "#38bdf8",
             "STEADY": "#34d399",
             "BASELINE": "#64748b",
+            "NO HITS": "#475569",
         }.get(status, "#64748b")
 
         rows_svg.append(
@@ -209,19 +218,32 @@ def render_retailer_svg(retailers: list[dict]) -> str:
 
 
 def render_markdown(digest: dict) -> str:
+    human_ts = _fmt_human_utc(digest["as_of"])
+    is_cold_start = bool(digest.get("is_cold_start"))
+    spike_detail = (
+        "Cold-start baseline (awaiting prior 7d history)"
+        if is_cold_start
+        else f"{digest['elevated_buckets']} elevated"
+    )
+    top_retailer_detail = digest["top_retailer"].get(
+        "subtitle", f"{digest['top_retailer']['mentions']} mentions"
+    )
+    untagged_count = digest.get("untagged_count", 0)
+    bucket_hit_total = digest.get("bucket_hit_total", sum(b["current_7d"] for b in digest["buckets"]))
+
     lines = [
         "# CPG Market Pulse — Executive Intelligence Brief",
         "",
-        f"**Mode:** `{digest['run_mode']}` | **Feed Health:** `{digest['feeds_ok']}/{digest['feeds_total']} OK` | **As of (UTC):** `{digest['as_of']}`",
+        f"**Mode:** `{digest['run_mode']}` | **Feed Health:** `{digest['feeds_ok']}/{digest['feeds_total']} OK` | **Updated:** `{human_ts}`",
         "",
         "## KPI Scorecard",
         "",
         "| Metric | Value | Detail |",
         "| :--- | ---: | :--- |",
         f"| Current 7d Signals | {digest['current_7d']} | {_fmt_delta(digest['delta'])} vs Prior 7d ({digest['prior_7d']}) |",
-        f"| Active Spike Buckets | {digest['spike_buckets']} | {digest['elevated_buckets']} elevated |",
-        f"| Top Mentioned Retailer | {digest['top_retailer']['name']} | {digest['top_retailer']['mentions']} mentions |",
-        f"| Total Deduplicated Archive | {digest['total_items']} | {digest['sentiments']['risk_alert']} risk alerts |",
+        f"| Active Spike Buckets | {digest['spike_buckets']} | {spike_detail} |",
+        f"| Top Mentioned Retailer | {digest['top_retailer']['name']} | {top_retailer_detail} |",
+        f"| Total Deduplicated Archive | {digest['total_items']} | {digest['sentiments']['risk_alert']} risk alerts · {untagged_count} untagged |",
         "",
         "## 7-Day Volume Comparison",
         "",
@@ -239,6 +261,15 @@ def render_markdown(digest: dict) -> str:
             f"| {b['name']} | {b['current_7d']} | {b['prior_7d']} | {_fmt_delta(b['delta'])} | "
             f"{b['share_of_voice_pct']:.1f}% | `{b['status']}` |"
         )
+
+    lines.extend(
+        [
+            "",
+            f"_Note: Share of Voice % is computed over total Current 7d signals ({digest['current_7d']}). "
+            f"Total bucket hits ({bucket_hit_total}) may exceed or fall below 100% because articles can match "
+            f"multiple themes (multi-tagging) or zero themes ({untagged_count} untagged general stories in archive)._",
+        ]
+    )
 
     lines.extend(
         [
@@ -349,6 +380,20 @@ def render_html(digest: dict) -> str:
     bucket_svg = render_bucket_svg(digest["buckets"])
     retailer_svg = render_retailer_svg(digest["retailers"])
 
+    human_ts = _fmt_human_utc(digest["as_of"])
+    is_cold_start = bool(digest.get("is_cold_start"))
+    spike_sub = (
+        "Cold-start baseline (awaiting prior 7d history)"
+        if is_cold_start
+        else f"{digest['elevated_buckets']} elevated theme bucket(s)"
+    )
+    top_retailer_sub = digest["top_retailer"].get(
+        "subtitle",
+        f"{digest['top_retailer']['mentions']} total mentions ({digest['top_retailer']['current_7d']} in 7d)",
+    )
+    untagged_count = digest.get("untagged_count", 0)
+    bucket_hit_total = digest.get("bucket_hit_total", sum(b["current_7d"] for b in digest["buckets"]))
+
     bucket_rows = "\n".join(
         f"""
         <tr>
@@ -357,7 +402,7 @@ def render_html(digest: dict) -> str:
           <td class="num">{b['prior_7d']}</td>
           <td class="num delta-{('pos' if b['delta'] > 0 else ('neg' if b['delta'] < 0 else 'flat'))}">{html.escape(_fmt_delta(b['delta']))}</td>
           <td class="num">{b['share_of_voice_pct']:.1f}%</td>
-          <td><span class="status status-{html.escape(b['status'].lower())}">{html.escape(b['status'])}</span></td>
+          <td><span class="status status-{html.escape(b['status'].lower().replace(' ', '_'))}">{html.escape(b['status'])}</span></td>
         </tr>"""
         for b in digest["buckets"]
     )
@@ -670,6 +715,13 @@ def render_html(digest: dict) -> str:
     .status-elevated {{ background: rgba(56, 189, 248, 0.18); color: var(--accent); }}
     .status-steady {{ background: rgba(52, 211, 153, 0.16); color: var(--green); }}
     .status-baseline {{ background: rgba(100, 116, 139, 0.2); color: #94a3b8; }}
+    .status-no_hits {{ background: rgba(71, 85, 105, 0.22); color: #64748b; }}
+    .chart-note {{
+      margin: 10px 0 0;
+      font-size: 0.76rem;
+      color: var(--text-dim);
+      line-height: 1.45;
+    }}
     .sentiment {{
       display: inline-block;
       padding: 2px 8px;
@@ -810,7 +862,7 @@ def render_html(digest: dict) -> str:
       <div class="status-strip">
         <span class="badge {mode_class}">{html.escape(digest['run_mode'])}</span>
         <span class="pill {health_class}">{digest['feeds_ok']}/{digest['feeds_total']} Feeds OK</span>
-        <span class="timestamp">Updated {html.escape(digest['as_of'])}</span>
+        <span class="timestamp">Updated {html.escape(human_ts)}</span>
       </div>
     </header>
 
@@ -823,17 +875,17 @@ def render_html(digest: dict) -> str:
       <div class="kpi">
         <div class="label">Active Spike Buckets</div>
         <div class="val kpi-amber">{digest['spike_buckets']}</div>
-        <div class="sub">{digest['elevated_buckets']} elevated theme bucket(s)</div>
+        <div class="sub">{html.escape(spike_sub)}</div>
       </div>
       <div class="kpi">
         <div class="label">Top Mentioned Retailer</div>
         <div class="val kpi-teal">{html.escape(digest['top_retailer']['name'])}</div>
-        <div class="sub">{digest['top_retailer']['mentions']} total mentions ({digest['top_retailer']['current_7d']} in 7d)</div>
+        <div class="sub">{html.escape(top_retailer_sub)}</div>
       </div>
       <div class="kpi">
         <div class="label">Total Deduplicated Archive</div>
         <div class="val">{digest['total_items']}</div>
-        <div class="sub">{digest['sentiments']['risk_alert']} risk alerts tracked</div>
+        <div class="sub">{digest['sentiments']['risk_alert']} risk alerts &middot; {untagged_count} untagged</div>
       </div>
     </section>
 
@@ -844,6 +896,7 @@ def render_html(digest: dict) -> str:
           <span class="panel-sub">Inline SVG &middot; Velocity status</span>
         </div>
         {bucket_svg}
+        <p class="chart-note">Share of Voice % is computed over total Current 7d signals ({digest['current_7d']}). Total bucket hits ({bucket_hit_total}) may exceed or fall below 100% due to multi-tagging or untagged general stories ({untagged_count} in archive).</p>
       </div>
       <div class="panel">
         <div class="panel-head">
@@ -886,6 +939,7 @@ def render_html(digest: dict) -> str:
           </tbody>
         </table>
       </div>
+      <p class="chart-note">Share of Voice % is computed over total Current 7d signals ({digest['current_7d']}). Total bucket hits ({bucket_hit_total}) may exceed or fall below 100% due to multi-tagging or untagged general stories ({untagged_count} in archive).</p>
     </section>
 
     <section class="panel" aria-label="Interactive Signal Feed">
@@ -898,6 +952,7 @@ def render_html(digest: dict) -> str:
           <input type="search" id="signal-search" placeholder="Search headlines, summaries, retailers, or themes..." aria-label="Search signals">
           <button type="button" class="filter-pill active" id="reset-filters" data-filter-type="all" data-filter-val="all">All Signals</button>
           <button type="button" class="filter-pill pill-risk" data-filter-type="sentiment" data-filter-val="risk_alert">Risk Alert ({digest['sentiments']['risk_alert']})</button>
+          <button type="button" class="filter-pill" data-filter-type="untagged" data-filter-val="untagged">Untagged / General ({untagged_count})</button>
         </div>
         <div class="pill-row">
           <span class="pill-group-label">Themes:</span>
@@ -943,6 +998,8 @@ def render_html(digest: dict) -> str:
             matchFilter = (card.getAttribute("data-source") || "") === activeVal;
           }} else if (activeType === "sentiment") {{
             matchFilter = (card.getAttribute("data-sentiment") || "") === activeVal;
+          }} else if (activeType === "untagged") {{
+            matchFilter = !(card.getAttribute("data-themes") || "").trim();
           }}
           var matchSearch = !q || (card.getAttribute("data-search") || "").indexOf(q) !== -1;
           if (matchFilter && matchSearch) {{

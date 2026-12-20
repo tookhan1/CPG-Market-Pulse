@@ -86,6 +86,8 @@ NEGATIVE_KEYWORDS = (
     "delay",
     "expense",
     "expenses",
+    "blowback",
+    "backlash",
 )
 
 POSITIVE_KEYWORDS = (
@@ -117,14 +119,22 @@ POSITIVE_KEYWORDS = (
     "rebound",
     "innovation",
     "upgrade",
-    "investment",
-    "invests",
     "opening",
     "opens",
     "partnership",
     "efficiency",
-    "savings",
-    "loyalty",
+)
+
+EXECUTIVE_HIRE_RE = re.compile(
+    r"\b(?:taps|names|appoints|hires|promotes|elects|tapped|named|appointed|hired|promoted)\b"
+    r".{0,80}\b(?:chief|officer|ceo|cfo|coo|cto|cio|cmo|csco|vp|vice president|president|director|head of|svp|evp)\b",
+    re.IGNORECASE,
+)
+
+REGULATORY_RE = re.compile(
+    r"\b(?:ban|bans|banned|crackdown|prohibit|prohibits|prohibited|restrict|restricts|"
+    r"restriction|restrictions|regulat(?:e|es|ed|ion|ions|ory)|enforce|enforces|enforcement|antitrust)\b",
+    re.IGNORECASE,
 )
 
 
@@ -150,16 +160,12 @@ def tag_buckets(
     summary: str,
     keyword_buckets: dict[str, list[str]],
 ) -> list[str]:
-    """Tag an article with matching commercial theme buckets."""
-    text = f"{title} {summary}".lower()
+    """Tag an article with matching commercial theme buckets using word-boundary regex."""
+    text = f"{title} {summary}"
     tags: list[str] = []
     for bucket, keywords in keyword_buckets.items():
         for kw in keywords:
-            if len(kw) <= 4:
-                if _compile_word_pattern(kw).search(text):
-                    tags.append(bucket)
-                    break
-            elif kw.lower() in text:
+            if _compile_word_pattern(kw).search(text):
                 tags.append(bucket)
                 break
     return sorted(tags)
@@ -183,12 +189,24 @@ def tag_retailers(
 
 def classify_sentiment(title: str, summary: str) -> str:
     """Deterministic sentiment / signal classification: risk_alert, negative, positive, neutral."""
-    text = f"{title} {summary}".lower()
+    title_text = (title or "").strip()
+    text = f"{title_text} {summary or ''}"
+
+    # Routine executive appointments are neutral unless the headline itself signals a risk alert.
+    if EXECUTIVE_HIRE_RE.search(title_text) and not any(
+        _compile_word_pattern(kw).search(title_text) for kw in RISK_ALERT_KEYWORDS
+    ):
+        return "neutral"
+
     if any(_compile_word_pattern(kw).search(text) for kw in RISK_ALERT_KEYWORDS):
         return "risk_alert"
 
     pos_hits = sum(1 for kw in POSITIVE_KEYWORDS if _compile_word_pattern(kw).search(text))
     neg_hits = sum(1 for kw in NEGATIVE_KEYWORDS if _compile_word_pattern(kw).search(text))
+
+    # Regulatory/restriction stories and cautious question headlines should not flip to positive.
+    if REGULATORY_RE.search(text) or title_text.endswith("?"):
+        return "negative" if neg_hits > pos_hits and neg_hits > 0 else "neutral"
 
     if neg_hits > pos_hits and neg_hits > 0:
         return "negative"
@@ -197,8 +215,10 @@ def classify_sentiment(title: str, summary: str) -> str:
     return "neutral"
 
 
-def spike_status(current_7d: int, prior_7d: int) -> str:
+def spike_status(current_7d: int, prior_7d: int, cold_start: bool = False) -> str:
     """Classify rolling 7-day bucket velocity vs prior 7-day baseline."""
+    if cold_start:
+        return "BASELINE" if current_7d > 0 else "NO HITS"
     if current_7d == 0:
         return "BASELINE"
     delta = current_7d - prior_7d
@@ -474,16 +494,18 @@ def analyze_dataset(
     buckets = []
     spike_buckets = 0
     elevated_buckets = 0
+    cold_start = sum(bucket_prior.values()) == 0
     for b in bucket_names:
         cur = bucket_cur[b]
         prior = bucket_prior[b]
         delta = cur - prior
         sov = round((cur / cur_total) * 100.0, 1) if cur_total > 0 else 0.0
-        status = spike_status(cur, prior)
-        if status == "SPIKE":
-            spike_buckets += 1
-        elif status == "ELEVATED":
-            elevated_buckets += 1
+        status = spike_status(cur, prior, cold_start=cold_start)
+        if not cold_start:
+            if status == "SPIKE":
+                spike_buckets += 1
+            elif status == "ELEVATED":
+                elevated_buckets += 1
         buckets.append(
             {
                 "name": b,
@@ -496,6 +518,12 @@ def analyze_dataset(
             }
         )
 
+    untagged_count = sum(1 for it in tagged_items if not it.get("tags"))
+    untagged_current_7d = sum(
+        1 for it in tagged_items if it.get("window") == "current_7d" and not it.get("tags")
+    )
+    bucket_hit_total = sum(b["current_7d"] for b in buckets)
+
     # Order retailer leaderboard by total mentions descending, including zero-mention entities for transparency
     retailer_leaderboard = [
         {
@@ -506,11 +534,38 @@ def analyze_dataset(
         for name in retailer_entities.keys()
     ]
     retailer_leaderboard.sort(key=lambda r: (-r["mentions"], -r["current_7d"], r["name"]))
-    top_retailer = (
-        retailer_leaderboard[0]
-        if retailer_leaderboard and retailer_leaderboard[0]["mentions"] > 0
-        else {"name": "None", "mentions": 0, "current_7d": 0}
-    )
+    top_mentions = retailer_leaderboard[0]["mentions"] if retailer_leaderboard else 0
+    if top_mentions > 0:
+        tied = [r for r in retailer_leaderboard if r["mentions"] == top_mentions]
+        tied_names = sorted(r["name"] for r in tied)
+        if len(tied) > 1:
+            top_retailer = {
+                "name": f"{len(tied)}-way tie ({top_mentions})",
+                "subtitle": f"{', '.join(tied_names)} · {top_mentions} mentions each",
+                "mentions": top_mentions,
+                "current_7d": max(r["current_7d"] for r in tied),
+                "tied_names": tied_names,
+                "is_tie": True,
+            }
+        else:
+            r0 = tied[0]
+            top_retailer = {
+                "name": r0["name"],
+                "subtitle": f"{r0['mentions']} total mentions ({r0['current_7d']} in 7d)",
+                "mentions": r0["mentions"],
+                "current_7d": r0["current_7d"],
+                "tied_names": [r0["name"]],
+                "is_tie": False,
+            }
+    else:
+        top_retailer = {
+            "name": "None",
+            "subtitle": "0 total mentions (0 in 7d)",
+            "mentions": 0,
+            "current_7d": 0,
+            "tied_names": [],
+            "is_tie": False,
+        }
 
     # Executive brief synthesis with optional live Gemini hook
     synthesis_mode = "deterministic"
@@ -573,8 +628,12 @@ def analyze_dataset(
         "current_7d": cur_total,
         "prior_7d": prior_total,
         "delta": cur_total - prior_total,
+        "is_cold_start": cold_start,
         "spike_buckets": spike_buckets,
         "elevated_buckets": elevated_buckets,
+        "untagged_count": untagged_count,
+        "untagged_current_7d": untagged_current_7d,
+        "bucket_hit_total": bucket_hit_total,
         "top_retailer": top_retailer,
         "buckets": buckets,
         "retailers": retailer_leaderboard,

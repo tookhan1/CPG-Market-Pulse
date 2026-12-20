@@ -310,3 +310,179 @@ def test_build_digest_outputs(tmp_path: Path) -> None:
         "retailers",
         "summary",
     }
+
+
+def test_retailer_tie_break_and_display() -> None:
+    config = {
+        "keyword_buckets": {"pricing": ["price"]},
+        "retailer_entities": {
+            "Amazon": ["amazon"],
+            "Kroger": ["kroger"],
+            "Walmart": ["walmart"],
+            "Aldi": ["aldi"],
+        },
+    }
+    as_of = datetime(2026, 12, 19, 21, 35, 0, tzinfo=timezone.utc)
+    items = [
+        {
+            "title": "Amazon adjusts price",
+            "summary": "",
+            "link": "https://example.com/1",
+            "source": "retail_dive",
+            "published_utc": "2026-12-18T10:00:00Z",
+        },
+        {
+            "title": "Kroger adjusts price",
+            "summary": "",
+            "link": "https://example.com/2",
+            "source": "grocery_dive",
+            "published_utc": "2026-12-18T11:00:00Z",
+        },
+        {
+            "title": "Walmart adjusts price",
+            "summary": "",
+            "link": "https://example.com/3",
+            "source": "retail_dive",
+            "published_utc": "2026-12-18T12:00:00Z",
+        },
+    ]
+    digest = analyze_signals.analyze_dataset(items=items, config=config, as_of=as_of)
+    assert digest["top_retailer"]["name"] == "3-way tie (1)"
+    assert digest["top_retailer"]["is_tie"] is True
+    assert digest["top_retailer"]["subtitle"] == "Amazon, Kroger, Walmart · 1 mentions each"
+
+    html_out = build_digest.render_html(digest)
+    md_out = build_digest.render_markdown(digest)
+    assert "3-way tie (1)" in html_out
+    assert "Amazon, Kroger, Walmart" in html_out
+    assert "3-way tie (1)" in md_out
+    assert "Amazon, Kroger, Walmart" in md_out
+
+
+def test_cold_start_baseline_rule() -> None:
+    config = {
+        "keyword_buckets": {"pricing": ["price"], "promo": ["coupon"]},
+        "retailer_entities": {"Walmart": ["walmart"]},
+    }
+    as_of = datetime(2026, 12, 19, 21, 35, 0, tzinfo=timezone.utc)
+    # 4 current-7d items matching pricing, 0 matching promo, 0 prior-7d items
+    items = [
+        {
+            "title": f"Walmart updates price tier {i}",
+            "summary": "",
+            "link": f"https://example.com/p-{i}",
+            "source": "retail_dive",
+            "published_utc": "2026-12-18T10:00:00Z",
+        }
+        for i in range(4)
+    ]
+    digest = analyze_signals.analyze_dataset(items=items, config=config, as_of=as_of)
+    assert digest["is_cold_start"] is True
+    assert digest["spike_buckets"] == 0
+    assert digest["elevated_buckets"] == 0
+    by_name = {b["name"]: b["status"] for b in digest["buckets"]}
+    assert by_name["pricing"] == "BASELINE"
+    assert by_name["promo"] == "NO HITS"
+    assert "SPIKE" not in by_name.values()
+
+    html_out = build_digest.render_html(digest)
+    assert "Cold-start baseline (awaiting prior 7d history)" in html_out
+
+
+def test_sentiment_tightening_and_private_label_expansion() -> None:
+    config = fetch_feeds.load_config(ROOT_DIR / "configs" / "feeds.json")
+    buckets = config["keyword_buckets"]
+
+    # Routine executive hire must not be classified negative even with cost-cutting context in summary
+    assert (
+        analyze_signals.classify_sentiment(
+            "Major Grocer Taps Veteran to Serve as Chief Supply Chain Officer",
+            "Executive previously oversaw cost cuts and network delays.",
+        )
+        == "neutral"
+    )
+    # Regulatory ban must not flip positive from promo/expansion terms
+    assert (
+        analyze_signals.classify_sentiment(
+            "Surveillance Pricing Ban Takes Effect Next Month",
+            "Retailers launch new loyalty discounts to boost growth.",
+        )
+        != "positive"
+    )
+    # Cautious question headline must not be falsely tagged positive
+    assert (
+        analyze_signals.classify_sentiment(
+            "Where are the holiday mall shoppers?",
+            "Analysts watch traffic recovery and potential store growth.",
+        )
+        != "positive"
+    )
+    # Layoff + blowback headline with capital spending must not be positive or mislabeled as consumer_demand
+    assert (
+        analyze_signals.classify_sentiment(
+            "Retailer touts store investments as it faces blowback over layoffs",
+            "Capital spending on store projects continues amid restructuring.",
+        )
+        == "risk_alert"
+    )
+    assert "consumer_demand" not in analyze_signals.tag_buckets(
+        "Retailer touts store investments as it faces blowback over layoffs",
+        "Capital spending on store projects continues amid restructuring.",
+        buckets,
+    )
+    # Expanded private_label terms
+    assert "private_label" in analyze_signals.tag_buckets(
+        "Shoppers Turn to Store Brand Staples", "Kirkland items lead basket share.", buckets
+    )
+    assert "private_label" in analyze_signals.tag_buckets(
+        "New Great Value and Good & Gather Launches", "", buckets
+    )
+    assert "private_label" in analyze_signals.tag_buckets(
+        "Member's Mark and Signature Select Expand", "Alongside Simply Nature and Up & Up.", buckets
+    )
+
+
+def test_human_utc_timestamp_formatting() -> None:
+    assert build_digest._fmt_human_utc("2026-12-19T21:35:42Z") == "Dec 19, 2026 · 21:35 UTC"
+
+
+def test_untagged_count_and_no_publix_references() -> None:
+    config = fetch_feeds.load_config(ROOT_DIR / "configs" / "feeds.json")
+    as_of = datetime(2026, 12, 19, 21, 35, 0, tzinfo=timezone.utc)
+    items = [
+        {
+            "title": "Retailer opens new headquarters office",
+            "summary": "General corporate announcement with no tracked theme keywords.",
+            "link": "https://example.com/general-1",
+            "source": "retail_dive",
+            "published_utc": "2026-12-18T10:00:00Z",
+        },
+        {
+            "title": "Company updates annual sustainability report",
+            "summary": "Board approves recycling goals.",
+            "link": "https://example.com/general-2",
+            "source": "food_dive",
+            "published_utc": "2026-12-18T12:00:00Z",
+        },
+        {
+            "title": "Walmart expands store brand line amid inflation",
+            "summary": "Lower prices boost private label volume.",
+            "link": "https://example.com/tagged-1",
+            "source": "grocery_dive",
+            "published_utc": "2026-12-18T14:00:00Z",
+        },
+    ]
+    digest = analyze_signals.analyze_dataset(items=items, config=config, as_of=as_of)
+    assert digest["untagged_count"] == 2
+    assert digest["bucket_hit_total"] > 0
+
+    html_out = build_digest.render_html(digest)
+    md_out = build_digest.render_markdown(digest)
+    assert "Untagged / General (2)" in html_out
+    assert "multi-tagging" in html_out.lower()
+    assert "multi-tagging" in md_out.lower()
+
+    for rel in ("configs/feeds.json", "src/analyze_signals.py", "src/build_digest.py"):
+        content = (ROOT_DIR / rel).read_text(encoding="utf-8").lower()
+        assert "publix" not in content
+

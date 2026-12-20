@@ -66,7 +66,14 @@
       "white label",
       "house brand",
       "store-brand",
-      "private-label"
+      "private-label",
+      "kirkland",
+      "great value",
+      "good & gather",
+      "simply nature",
+      "member's mark",
+      "up & up",
+      "signature select"
     ],
     "supply_chain": [
       "supply chain",
@@ -87,7 +94,7 @@
       "traffic",
       "basket",
       "sentiment",
-      "spending",
+      "consumer spending",
       "foot traffic",
       "same-store",
       "comp sales",
