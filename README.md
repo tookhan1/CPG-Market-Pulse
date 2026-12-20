@@ -73,6 +73,14 @@ Optional AI executive summary hook: set `GEMINI_API_KEY` and pass `--mode gemini
 
 *Share of voice % is computed over total Current 7d signals (39). Total bucket hits (28, or 71.8%) differ from 39 because articles may match multiple buckets or none.*
 
+### Summary Modes: Deterministic Fallback vs. Optional Gemini API
+- **Default (Deterministic Fallback — Active):** Runs with zero API keys and zero cost. Uses rule-based Python logic to select and summarize the Top 3 signals, producing identical, 100% reproducible outputs every time on the same input data.
+- **Optional (Live Gemini Synthesis):** Uses the Google AI Studio free tier (`GEMINI_API_KEY`, no credit card required) to generate richer prose summaries for the Executive Intelligence Brief while enforcing the same `3/3 VERIFIED` citation gate. To enable it in GitHub Actions:
+  1. Generate a free key in Google AI Studio.
+  2. In this repo, go to **Settings → Secrets and variables → Actions → New repository secret**.
+  3. Set Name to `GEMINI_API_KEY`, paste your key, and save.
+  4. Trigger **Actions → Daily CPG Market Pulse → Run workflow**.
+
 ## Outputs
 - `outputs/daily_pulse.html` - Self-contained dark-slate executive dashboard (inline SVG charts, search, filters)
 - `outputs/daily_pulse.md` - GitHub-readable Markdown briefing
