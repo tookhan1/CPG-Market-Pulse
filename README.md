@@ -1,44 +1,5 @@
 # CPG-Market-Pulse-Agent
 
-Automated CPG and retail market signal pipeline built with Python and SQLite. Ingests public retail/CPG RSS feeds, deduplicates syndicated stories, tags commercial themes and retailers, verifies every executive brief citation against SQLite, and outputs a self-contained dark-slate HTML dashboard alongside Markdown and CSV exports.
-
-> Uses public RSS feeds or offline sample fixtures only. No API keys or proprietary data required.
-
-## What It Does
-- **Resilient multi-feed ingestion:** Pulls 4 public industry feeds (Retail Dive, Grocery Dive, Food Dive, Supply Chain Dive) with HTTP timeouts, per-feed error isolation, and health status logging in SQLite.
-- **Canonical deduplication:** Strips `utm_*` tracking parameters and fragments plus normalizes title fingerprints to block syndicated duplicates across feeds.
-- **Theme & retailer tagging:** Maps signals across 6 commercial buckets (`pricing`, `promo`, `private_label`, `supply_chain`, `consumer_demand`, `tariffs_trade`), 7 major retailers (Walmart, Target, Kroger, Costco, Aldi, Amazon, Dollar General), and deterministic signal flags (`risk_alert`, `positive`, `negative`, `neutral`).
-- **Citation verifier gate:** Ensures every headline and link in the Top 3 Executive Intelligence Brief exists in the current SQLite dataset before publishing.
-- **Zero-CDN interactive dashboard:** Generates a single-file dark-slate HTML dashboard with inline SVG charts, client-side search, and clickable filter pills (theme, retailer, source, risk alert), plus `daily_pulse.md` and `signals_latest.csv`.
-
-## Architecture
-```text
-configs/feeds.json              src/fetch_feeds.py            data/market_pulse.db
-(4 public RSS feeds,            (requests + feedparser,       (SQLite: canonical URL +
- retailers, 6 buckets)    -->    timeout + error isolation) -->title fingerprint dedup,
-        |                                                      feed health status)
-        v (--offline fallback)                                        |
-tests/fixtures/sample_feed.xml                                        v
-                                                              src/analyze_signals.py
-                                                              (tagging, 7d vs prior 7d,
-                                                               citation verifier)
-                                                                      |
-                                                                      v
-                                                              src/build_digest.py
-                                                        +-------------+-------------+
-                                                        v             v             v
-                                               daily_pulse.html  daily_pulse.md  signals_latest.csv
-
-
-
-
-
-
-
-
-
-# CPG-Market-Pulse-Agent
-
 Automated **CPG Market Intelligence & Signal Pipeline** that ingests 4 live public retail/CPG RSS feeds, normalizes and deduplicates syndicated articles in SQLite, tags commercial themes and retailers, scores sentiment and 7-day spike velocity, verifies every executive citation against the database, and publishes a self-contained dark-slate interactive dashboard to **GitHub Pages**.
 
 > Public or synthetic data only. No proprietary/PII data and zero hardcoded API keys.
