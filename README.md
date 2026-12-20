@@ -1,79 +1,36 @@
 # CPG-Market-Pulse-Agent
 
-Automated **CPG Market Intelligence & Signal Pipeline** that ingests 4 live public retail/CPG RSS feeds, normalizes and deduplicates syndicated articles in SQLite, tags commercial themes and retailers, scores sentiment and 7-day spike velocity, verifies every executive citation against the database, and publishes a self-contained dark-slate interactive dashboard to **GitHub Pages**.
+Automated CPG and retail market signal pipeline built with Python and SQLite. Ingests public retail/CPG RSS feeds, deduplicates syndicated stories, tags commercial themes and retailers, verifies every executive brief citation against SQLite, and outputs a self-contained dark-slate HTML dashboard alongside Markdown and CSV exports.
 
-> Public or synthetic data only. No proprietary/PII data and zero hardcoded API keys.
+> Uses public RSS feeds or offline sample fixtures only. No API keys or proprietary data required.
 
-## Live Cloud Architecture
+## What It Does
+- **Resilient multi-feed ingestion:** Pulls 4 public industry feeds (Retail Dive, Grocery Dive, Food Dive, Supply Chain Dive) with HTTP timeouts, per-feed error isolation, and health status logging in SQLite.
+- **Canonical deduplication:** Strips `utm_*` tracking parameters and fragments plus normalizes title fingerprints to block syndicated duplicates across feeds.
+- **Theme & retailer tagging:** Maps signals across 6 commercial buckets (`pricing`, `promo`, `private_label`, `supply_chain`, `consumer_demand`, `tariffs_trade`), 7 major retailers (Walmart, Target, Kroger, Costco, Aldi, Amazon, Dollar General), and deterministic signal flags (`risk_alert`, `positive`, `negative`, `neutral`).
+- **Citation verifier gate:** Ensures every headline and link in the Top 3 Executive Intelligence Brief exists in the current SQLite dataset before publishing.
+- **Zero-CDN interactive dashboard:** Generates a single-file dark-slate HTML dashboard with inline SVG charts, client-side search, and clickable filter pills (theme, retailer, source, risk alert), plus `daily_pulse.md` and `signals_latest.csv`.
 
+## Architecture
 ```text
-  GitHub Actions (cron: 0 12 * * * / 7:00 AM EST + workflow_dispatch)
-                                 |
-        +------------------------+------------------------+
-        v                                                 v
-+--------------------+                         +--------------------+
-| configs/feeds.json |                         | actions/cache      |
-| 4 Dive RSS Feeds   |                         | history_snapshot   |
-| + 6 Theme Buckets  |                         | (rolling 90d JSON) |
-| + 7 Retailers      |                         +--------------------+
-+--------------------+                                    |
-        |                                                 v
-        +------------------------+------------------------+
-                                 v
-                     +----------------------+
-                     |  src/fetch_feeds.py  |
-                     |  - timeout + UA hdr  |
-                     |  - per-feed isolation|
-                     |  - URL & title dedup |
-                     |  - feed_health SQL   |
-                     +----------------------+
-                                 |
-                                 v
-                     +----------------------+
-                     | src/analyze_signals  |
-                     |  - retailer tagging  |
-                     |  - sentiment/risk    |
-                     |  - spike detection   |
-                     |  - Gemini hook +     |
-                     |    Citation Verifier |
-                     +----------------------+
-                                 |
-                                 v
-                     +----------------------+
-                     |  src/build_digest.py |
-                     +----------------------+
-                       /         |         \
-                      v          v          v
-       outputs/daily_pulse.html  .md    signals_latest.csv
-                      |
-                      v (staged to pages/index.html)
-               GitHub Pages Live Dashboard
+configs/feeds.json       src/fetch_feeds.py         data/market_pulse.db
+(4 RSS feeds, retailers, (requests + feedparser,    (SQLite: canonical URL
+ 6 theme buckets)    -->  timeouts + isolation) -->  + title dedup, health)
+        |                                                    |
+        v (--offline)                                        v
+tests/fixtures/                                     src/analyze_signals.py
+sample_feed.xml                                     (tagging, 7d vs prior,
+                                                     citation verifier)
+                                                             |
+                                                             v
+                                                    src/build_digest.py
+                                                 +-----------+-----------+
+                                                 v           v           v
+                                         daily_pulse   daily_pulse  signals_latest
+                                             .html         .md          .csv
 ```
 
-## Feed Sources & Resilience
-
-| Feed | URL | Category |
-| :--- | :--- | :--- |
-| **Retail Dive** | `https://www.retaildive.com/feeds/news/` | Retail |
-| **Grocery Dive** | `https://www.grocerydive.com/feeds/news` | Grocery |
-| **Food Dive** | `https://www.fooddive.com/feeds/news` | CPG / Food |
-| **Supply Chain Dive** | `https://www.supplychaindive.com/feeds/news/` | Supply Chain |
-
-- **Timeout & Error Isolation:** Every feed is fetched via `requests.get` with a standard `User-Agent` header and configurable timeout (`--timeout`, default 15s). If one feed fails or times out, the remaining feeds still ingest cleanly.
-- **Health Tracking:** Each run records `status` (`ok` / `error`), `item_count`, `error_message`, and `fetched_at` in SQLite table `feed_health`.
-- **Two-Layer Deduplication:**
-  1. **Canonical URL normalization** strips `utm_*`, `fbclid`, `gclid`, fragments, and trailing slashes.
-  2. **Normalized title fingerprinting** (SHA-256) blocks syndicated duplicates published across different feeds.
-
-## Tracked Signal Taxonomy
-
-- **Theme Buckets (6):** `pricing`, `promo`, `private_label`, `supply_chain`, `consumer_demand`, `tariffs_trade`
-- **Retailer Entities (7):** Walmart, Target, Kroger, Costco, Aldi, Amazon, Dollar General (word-boundary matched to avoid false positives like `"targeted"`)
-- **Sentiment / Risk Tags:** `risk_alert`, `negative`, `positive`, `neutral`
-- **Spike Status Labels:** `SPIKE`, `ELEVATED`, `STEADY`, `BASELINE` (comparing Current 7d vs Prior 7d with Share of Voice %)
-- **Citation Verifier Gate:** Every headline and URL in the Executive Intelligence Brief is checked against the SQLite dataset; unverified or hallucinated links are stripped automatically.
-
-## Quick Start (Local)
+## Quick Start
 
 ### 1. Setup Environment
 ```powershell
@@ -81,49 +38,53 @@ python -m venv .venv
 .venv\Scripts\pip.exe install -r requirements.txt
 ```
 
-### 2. Offline Mode & Tests
+### 2. Offline Mode (Deterministic Test Run)
+Uses `tests/fixtures/sample_feed.xml` with zero network calls:
 ```powershell
-.venv\Scripts\pytest.exe -v
 .venv\Scripts\python.exe src\fetch_feeds.py --offline
 .venv\Scripts\python.exe src\build_digest.py
+.venv\Scripts\pytest.exe -v
 ```
 
 ### 3. Live Mode
+Ingests all 4 live public feeds and rebuilds the dashboard, brief, and CSV export:
 ```powershell
 .venv\Scripts\python.exe src\fetch_feeds.py
 .venv\Scripts\python.exe src\build_digest.py
 ```
 
-Optional AI executive brief (falls back cleanly to deterministic synthesis if `GEMINI_API_KEY` is unset):
-```powershell
-$env:GEMINI_API_KEY = "your-key-here"
-.venv\Scripts\python.exe src\build_digest.py --mode gemini
-```
-
-Or run the local batch wrapper (logs output to `logs/pulse.log`):
+Or run the bundled batch wrapper (logs output to `logs/pulse.log`):
 ```powershell
 .\run_pulse.bat
 ```
 
-## GitHub Pages Setup
+Optional AI executive summary hook: set `GEMINI_API_KEY` and pass `--mode gemini` to use live synthesis with deterministic fallback and the same citation verifier gate.
 
-1. Push this repository to GitHub on `main`.
-2. Go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
-3. *(Optional)* Add `GEMINI_API_KEY` under **Settings → Secrets and variables → Actions** to enable live Gemini synthesis (zero impact if omitted—deterministic fallback runs automatically).
-4. Trigger **Actions → Daily CPG Market Pulse → Run workflow** to publish immediately. After that, the pipeline runs automatically every day at **12:00 UTC (7:00 AM EST)**.
+## Sample Live Snapshot (4/4 Feeds OK, 39 Signals)
 
-## Sample Signal Output (Offline Fixture)
+| Bucket | Current 7d | Prior 7d | Delta | Share of Voice %* |
+| :--- | :---: | :---: | :---: | :---: |
+| Consumer Demand | 10 | 0 | +10 | 25.6% |
+| Supply Chain | 8 | 0 | +8 | 20.5% |
+| Promo | 4 | 0 | +4 | 10.3% |
+| Pricing | 3 | 0 | +3 | 7.7% |
+| Tariffs & Trade | 3 | 0 | +3 | 7.7% |
+| Private Label | 0 | 0 | 0 | 0.0% |
 
-| Bucket | Current 7d | Prior 7d | Delta | SOV % | Status |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| pricing | 1 | 0 | +1 | 33.3% | `ELEVATED` |
-| promo | 1 | 0 | +1 | 33.3% | `ELEVATED` |
-| private_label | 1 | 0 | +1 | 33.3% | `ELEVATED` |
-| supply_chain | 1 | 0 | +1 | 33.3% | `ELEVATED` |
-| consumer_demand | 1 | 0 | +1 | 33.3% | `ELEVATED` |
-| tariffs_trade | 0 | 0 | 0 | 0.0% | `BASELINE` |
+*Share of voice % is computed over total Current 7d signals (39). Total bucket hits (28, or 71.8%) differ from 39 because articles may match multiple buckets or none.*
 
-Generated artifacts:
-- `outputs/daily_pulse.html` — self-contained dark-slate interactive dashboard (inline SVGs, search & filter pills, zero external CDN dependencies)
-- `outputs/daily_pulse.md` — GitHub-readable Markdown executive brief
-- `outputs/signals_latest.csv` — analysis-ready CSV export
+## Outputs
+- `outputs/daily_pulse.html` - Self-contained dark-slate executive dashboard (inline SVG charts, search, filters)
+- `outputs/daily_pulse.md` - GitHub-readable Markdown briefing
+- `outputs/signals_latest.csv` - Analysis-ready flat export
+
+## Daily Automation (Optional)
+- **GitHub Actions + Pages:** Uses `.github/workflows/daily_pulse.yml` with `pages: write` and `id-token: write`. Enable **Settings -> Pages -> Source: GitHub Actions**, then trigger the first publish via **Actions -> Daily CPG Market Pulse -> Run workflow**. Runs daily on schedule (`0 12 * * *` UTC).
+- **Local Windows Task Scheduler (7:00 AM daily):**
+```powershell
+schtasks /Create /SC DAILY /TN "CPGMarketPulseAgent" /TR "C:\projects\market-pulse\run_pulse.bat" /ST 07:00 /F
+```
+To remove the local task later:
+```powershell
+schtasks /Delete /TN "CPGMarketPulseAgent" /F
+```
