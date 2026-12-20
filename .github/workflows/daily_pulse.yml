@@ -1,0 +1,97 @@
+name: Daily CPG Market Pulse
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    # 12:00 UTC (7:00 AM EST / 8:00 AM EDT)
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run offline test suite
+        run: pytest -v
+
+  deploy:
+    needs: test
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore rolling JSON signal archive
+        uses: actions/cache/restore@v6
+        with:
+          path: data/history_snapshot.json
+          key: market-pulse-snapshot-${{ github.run_id }}
+          restore-keys: |
+            market-pulse-snapshot-
+
+      - name: Fetch live RSS feeds into SQLite
+        run: python src/fetch_feeds.py --snapshot data/history_snapshot.json
+
+      - name: Build executive dashboard and exports
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python src/build_digest.py --mode gemini
+
+      - name: Save updated rolling JSON signal archive
+        uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: data/history_snapshot.json
+          key: market-pulse-snapshot-${{ github.run_id }}
+
+      - name: Stage GitHub Pages artifact
+        run: |
+          mkdir -p pages
+          cp outputs/daily_pulse.html pages/index.html
+          cp outputs/daily_pulse.md pages/daily_pulse.md
+          cp outputs/signals_latest.csv pages/signals_latest.csv
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: pages
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
