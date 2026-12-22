@@ -592,6 +592,15 @@ def test_dashboard_shows_prior_week_and_spike() -> None:
     assert html_out.count("data-tip=") == 4
 
 
+def test_dashboard_dark_mode_toggle() -> None:
+    html_out = build_digest.render_html(_digest([], datetime(2026, 12, 19, tzinfo=timezone.utc)))
+    # Button sits just before the feed status text
+    assert html_out.index('id="mode-toggle"') < html_out.index(", updated Dec 19, 2026")
+    assert ":root[data-mode=dark]" in html_out
+    # Saved choice is applied before the styles paint, so the page does not flash light
+    assert html_out.index("localStorage.getItem('market-pulse-mode')") < html_out.index("<style>")
+
+
 def test_dashboard_handles_empty_and_undated_data() -> None:
     as_of = datetime(2026, 12, 19, tzinfo=timezone.utc)
     empty = build_digest.render_html(_digest([], as_of))

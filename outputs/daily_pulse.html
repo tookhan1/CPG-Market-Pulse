@@ -4,18 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CPG Market Pulse</title>
+  <script>try{if(localStorage.getItem('market-pulse-mode')==='dark')document.documentElement.dataset.mode='dark'}catch(e){}</script>
   <style>
-:root{--floor:#EDF1F0;--ink:#12372A;--ink2:#48635A;--rail:#B9C5C1;--rail-d:#8C9D97;--line:#D2DBD8;--tag:#FFD92E;--white:#fff;
+:root{--floor:#EDF1F0;--ink:#12372A;--ink2:#48635A;--rail:#B9C5C1;--rail-d:#8C9D97;--line:#D2DBD8;--tag:#FFD92E;--white:#fff;--hover:#DFE6E4;--press:#12372A;--press-ink:#fff;--focus:#1B6FA8;--warn:#B3122A;color-scheme:light;
 --risk:#B3122A;--neg:#D9780F;--pos:#1B6FA8;--neu:#A3B1AC;
 --face:Bahnschrift,"DIN Alternate","Avenir Next",Roboto,"Segoe UI",sans-serif;
 --cond:"Bahnschrift Condensed",Bahnschrift,"DIN Condensed","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+:root[data-mode=dark]{--floor:#14261F;--ink:#E6EFEB;--ink2:#A9BDB5;--rail:#3A5047;--rail-d:#6A8479;--line:#2A4037;--white:#20382E;--hover:#20382E;--press:#E6EFEB;--press-ink:#12372A;--focus:#8CC4EE;--warn:#FF9A9F;color-scheme:dark;
+--risk:#D23240;--neg:#D98526;--pos:#3F8CC9;--neu:#5F776C}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--floor);color:var(--ink);font:400 16px/1.5 var(--face)}
 .wrap{max-width:1180px;margin:0 auto;padding:0 24px 96px}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
 button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
-:focus-visible{outline:3px solid var(--pos);outline-offset:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 h1,h2,h3,h4,p,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}
 .bar{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;padding:20px 0;font-size:15px;color:var(--ink2)}
@@ -26,7 +29,9 @@ ul,ol{list-style:none}
 #feed-health-panel th,#feed-health-panel td{text-align:left;padding:7px 16px 7px 0;white-space:nowrap}
 #feed-health-panel th{font-weight:600}
 #feed-health-panel .num{text-align:right}
-.bar .warn{color:var(--risk);font-weight:600}
+.bar #mode-toggle{text-decoration:none;border:1px solid var(--rail-d);border-radius:3px;padding:3px 10px;color:var(--ink)}
+.bar #mode-toggle:hover{background:var(--hover)}
+.bar .warn{color:var(--warn);font-weight:600}
 .lead{padding:28px 0 36px}
 h1{font-size:clamp(27px,3.4vw,40px);line-height:1.12;font-weight:600;letter-spacing:-.015em;max-width:52ch}
 .lead p{margin-top:14px;max-width:66ch;color:var(--ink2)}
@@ -57,9 +62,11 @@ h2{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
 .tag b{font:700 46px/1.05 var(--cond);font-stretch:75%;letter-spacing:-.02em}
 .tag-unit{font:400 13px/1.15 var(--cond);font-stretch:75%}
 .tag .tag-was{padding-bottom:8px;border-radius:0 0 3px 3px;font:400 14px/1.2 var(--cond);font-stretch:75%}
+.tag,.story.hit{--ink:#12372A;--ink2:#48635A;color:var(--ink)}
+.back .tag{color:inherit}
 .back .tag>span:not(.flag){background:var(--white)}
 .tag:hover>span:not(.flag){filter:brightness(.95)}
-.tag[aria-pressed=true]>span:not(.flag){background:var(--ink);color:#fff}
+.tag[aria-pressed=true]>span:not(.flag){background:var(--press);color:var(--press-ink)}
 .flag{position:absolute;right:3px;top:9px;background:var(--risk);color:#fff;border-radius:2px;padding:1px 7px;font:600 14px/1.4 var(--cond);font-stretch:75%}
 .note{font-size:14px;color:var(--ink2);max-width:72ch}
 .shelf+.note{margin-top:18px}
@@ -75,8 +82,8 @@ h2{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
 .watch .why{font-size:14px;color:var(--ink2)}
 .rets{margin:16px 0 14px}
 .ret{display:grid;grid-template-columns:112px 1fr auto;align-items:center;width:100%;padding:7px 8px;margin:0 -8px;border-radius:3px}
-.ret:hover{background:#DFE6E4}
-.ret[aria-pressed=true]{background:var(--ink);color:#fff}
+.ret:hover{background:var(--hover)}
+.ret[aria-pressed=true]{background:var(--press);color:var(--press-ink)}
 .ret .stack{display:flex;flex-wrap:wrap;gap:3px}
 
 .tools{position:sticky;top:0;z-index:2;background:var(--floor);display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;padding:14px 0;border-bottom:4px solid var(--rail-d)}
@@ -96,9 +103,9 @@ h2{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
 .meta{font-size:14px;color:var(--ink2);line-height:1.4}
 .meta b{font-weight:400;color:var(--ink)}
 [hidden]{display:none!important}
-#tip{position:fixed;z-index:9;pointer-events:none;max-width:290px;background:var(--ink);color:#fff;border-radius:3px;padding:9px 12px;font-size:14px;line-height:1.35}
+#tip{position:fixed;z-index:9;pointer-events:none;max-width:290px;background:var(--press);color:var(--press-ink);border-radius:3px;padding:9px 12px;font-size:14px;line-height:1.35}
 #tip span{display:block;opacity:.8;margin-top:3px}
-#pop{position:fixed;z-index:5;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:3px;padding:12px 18px;font-size:15px;max-width:calc(100vw - 32px)}
+#pop{position:fixed;z-index:5;left:50%;bottom:22px;transform:translateX(-50%);background:var(--press);color:var(--press-ink);border-radius:3px;padding:12px 18px;font-size:15px;max-width:calc(100vw - 32px)}
 footer{margin-top:44px}
 @media(max-width:1120px){.shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
 .bay .stack,.gap{margin-top:28px}
@@ -123,6 +130,7 @@ footer{margin-top:44px}
   <div class="wrap">
     <header class="bar">
       <strong>CPG Market Pulse</strong>
+      <button type="button" id="mode-toggle">Dark mode</button>
       <span>Live feeds, updated Dec 20, 2026, 01:28 UTC</span>
       <button type="button" id="feed-health-toggle" aria-expanded="false" aria-controls="feed-health-panel">4 of 4 feeds working</button>
     </header>
@@ -498,6 +506,10 @@ $('.stack .f').forEach(function(x){
   x.addEventListener('mouseleave',function(){tip.hidden=true});
   if(x.closest('.bay'))x.addEventListener('click',function(){var s=id(x.dataset.id);if(s.hidden)clear();tip.hidden=true;s.scrollIntoView({block:'center'});s.focus({preventScroll:true});s.classList.add('hit');setTimeout(function(){s.classList.remove('hit')},1800)});
 });
+var root=document.documentElement,mb=id('mode-toggle');
+function mode(dark){if(dark)root.dataset.mode='dark';else delete root.dataset.mode;mb.textContent=dark?'Light mode':'Dark mode'}
+mode(root.dataset.mode==='dark');
+mb.addEventListener('click',function(){var dark=root.dataset.mode!=='dark';mode(dark);try{localStorage.setItem('market-pulse-mode',dark?'dark':'light')}catch(e){}});
 var fb=id('feed-health-toggle'),fp=id('feed-health-panel');
 function open(o){fp.hidden=!o;fb.setAttribute('aria-expanded',o)}
 fb.addEventListener('click',function(){open(fp.hidden)});
