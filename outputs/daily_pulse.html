@@ -2,1344 +2,508 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CPG Market Pulse &mdash; Executive Signal Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CPG Market Pulse</title>
   <style>
-    :root {
-      --bg: #070d1a;
-      --surface: #0f172a;
-      --surface-elevated: #141f35;
-      --border: #1e293b;
-      --border-strong: #334155;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
-      --text-dim: #64748b;
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.14);
-      --teal: #2dd4bf;
-      --green: #34d399;
-      --amber: #f59e0b;
-      --red: #f87171;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 28px 20px 56px;
-      background: radial-gradient(circle at top right, #10203a 0%, var(--bg) 48%);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-    .wrap { max-width: 1180px; margin: 0 auto; }
-    header.topbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
-    }
-    .brand h1 {
-      font-size: 1.65rem;
-      margin: 0 0 4px;
-      letter-spacing: -0.02em;
-      font-weight: 700;
-    }
-    .brand p {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: 0.92rem;
-    }
-    .status-strip {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-top: 4px;
-    }
-    .badge, .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      border: 1px solid transparent;
-    }
-    .badge-live { background: rgba(16, 185, 129, 0.14); color: var(--green); border-color: rgba(16, 185, 129, 0.35); }
-    .badge-offline { background: rgba(245, 158, 11, 0.14); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
-    .pill-ok { background: var(--accent-soft); color: var(--accent); border-color: rgba(56, 189, 248, 0.35); }
-    .pill-warn { background: rgba(245, 158, 11, 0.14); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
-    .pill-err { background: rgba(248, 113, 113, 0.14); color: var(--red); border-color: rgba(248, 113, 113, 0.35); }
-    .timestamp {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-variant-numeric: tabular-nums;
-    }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 24px;
-    }
-    .kpi {
-      background: linear-gradient(180deg, var(--surface-elevated) 0%, var(--surface) 100%);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-    }
-    .kpi .label {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      font-weight: 600;
-    }
-    .kpi .val {
-      font-size: 1.9rem;
-      font-weight: 700;
-      margin: 6px 0 2px;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
-      color: #ffffff;
-    }
-    .kpi .sub { font-size: 0.8rem; color: var(--text-dim); }
-    .kpi-accent { color: var(--accent) !important; }
-    .kpi-amber { color: var(--amber) !important; }
-    .kpi-teal { color: var(--teal) !important; }
-    .charts-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 26px;
-    }
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      margin-bottom: 24px;
-    }
-    .charts-grid .panel { margin-bottom: 0; }
-    .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    h2 {
-      font-size: 1.05rem;
-      margin: 0;
-      letter-spacing: -0.01em;
-      color: #f8fafc;
-    }
-    .panel-sub { font-size: 0.8rem; color: var(--text-muted); }
-    .chart-svg { display: block; height: auto; }
-    .brief-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }
-    .brief-card {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .brief-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-    .brief-rank {
-      font-size: 0.72rem;
-      font-weight: 800;
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-variant-numeric: tabular-nums;
-    }
-    .brief-date { margin-left: auto; font-size: 0.74rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-    .brief-card h3 { margin: 0; font-size: 0.96rem; line-height: 1.38; }
-    .brief-card a { color: #f8fafc; text-decoration: none; }
-    .brief-card a:hover { color: var(--accent); text-decoration: underline; }
-    .brief-card p { margin: 0; font-size: 0.84rem; color: var(--text-muted); flex: 1; }
-    .brief-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.74rem;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-    }
-    .source-label { color: var(--text-dim); font-weight: 600; }
-    .verified-mark { color: var(--green); font-weight: 600; }
-    .chip-theme {
-      font-size: 0.7rem;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.12);
-      color: var(--accent);
-      font-weight: 600;
-    }
-    table { width: 100%; border-collapse: collapse; }
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      font-size: 0.88rem;
-    }
-    th {
-      color: var(--text-muted);
-      font-size: 0.74rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      font-weight: 600;
-    }
-    tbody tr:last-child td { border-bottom: none; }
-    .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .delta-pos { color: var(--green); font-weight: 600; }
-    .delta-neg { color: var(--red); font-weight: 600; }
-    .delta-flat { color: var(--text-dim); }
-    .status {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-    }
-    .status-spike { background: rgba(245, 158, 11, 0.18); color: var(--amber); }
-    .status-elevated { background: rgba(56, 189, 248, 0.18); color: var(--accent); }
-    .status-steady { background: rgba(52, 211, 153, 0.16); color: var(--green); }
-    .status-baseline { background: rgba(100, 116, 139, 0.2); color: #94a3b8; }
-    .status-no_hits { background: rgba(71, 85, 105, 0.22); color: #64748b; }
-    .chart-note {
-      margin: 10px 0 0;
-      font-size: 0.76rem;
-      color: var(--text-dim);
-      line-height: 1.45;
-    }
-    .sentiment {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
-    .sentiment-risk_alert { background: rgba(248, 113, 113, 0.18); color: var(--red); }
-    .sentiment-negative { background: rgba(251, 146, 60, 0.18); color: #fb923c; }
-    .sentiment-positive { background: rgba(52, 211, 153, 0.16); color: var(--green); }
-    .sentiment-neutral { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
-    .controls {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .search-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }
-    #signal-search {
-      flex: 1;
-      min-width: 240px;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 9px 13px;
-      font-size: 0.9rem;
-      outline: none;
-    }
-    #signal-search:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
-    .count-badge {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .pill-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .pill-group-label {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-dim);
-      margin-right: 4px;
-      font-weight: 600;
-    }
-    .filter-pill {
-      background: var(--surface-elevated);
-      color: var(--text-muted);
-      border: 1px solid var(--border-strong);
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-size: 0.76rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .filter-pill:hover { border-color: var(--accent); color: var(--text); }
-    .filter-pill.active {
-      background: var(--accent);
-      color: #061322;
-      border-color: var(--accent);
-      font-weight: 700;
-    }
-    .filter-pill.pill-risk.active {
-      background: var(--red);
-      color: #250808;
-      border-color: var(--red);
-    }
-    .signal-list {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .signal-card {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .signal-card.hidden { display: none; }
-    .signal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .signal-meta { font-size: 0.75rem; color: var(--text-dim); }
-    .signal-card h3 { margin: 0; font-size: 0.96rem; line-height: 1.35; }
-    .signal-card a { color: #f8fafc; text-decoration: none; }
-    .signal-card a:hover { color: var(--accent); text-decoration: underline; }
-    .signal-summary { margin: 0; font-size: 0.84rem; color: var(--text-muted); }
-    .signal-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
-    .tag {
-      font-size: 0.7rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
-    .tag-theme { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; }
-    .tag-retailer { background: rgba(45, 212, 191, 0.14); color: var(--teal); }
-    .empty-note { color: var(--text-muted); font-style: italic; margin: 0; }
-    footer {
-      margin-top: 28px;
-      text-align: center;
-      font-size: 0.78rem;
-      color: var(--text-dim);
-    }
-    @media (max-width: 960px) {
-      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .charts-grid, .brief-grid, .signal-list { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 520px) {
-      .kpis { grid-template-columns: 1fr; }
-    }
-  </style>
+:root{--floor:#EDF1F0;--ink:#12372A;--ink2:#48635A;--rail:#B9C5C1;--rail-d:#8C9D97;--line:#D2DBD8;--tag:#FFD92E;--white:#fff;
+--risk:#B3122A;--neg:#D9780F;--pos:#1B6FA8;--neu:#A3B1AC;
+--face:Bahnschrift,"DIN Alternate","Avenir Next",Roboto,"Segoe UI",sans-serif;
+--cond:"Bahnschrift Condensed",Bahnschrift,"DIN Condensed","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--floor);color:var(--ink);font:400 16px/1.5 var(--face)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px 96px}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:3px solid var(--pos);outline-offset:2px}
+h1,h2,h3,h4,p,ul,ol{margin:0;padding:0}
+ul,ol{list-style:none}
+.bar{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;padding:20px 0;font-size:15px;color:var(--ink2)}
+.bar strong{font-size:18px;color:var(--ink);margin-right:auto}
+.bar button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+#feed-health-panel{background:var(--white);padding:12px 20px;margin-bottom:12px;overflow-x:auto;font-size:14px}
+#feed-health-panel table{border-collapse:collapse;width:100%}
+#feed-health-panel th,#feed-health-panel td{text-align:left;padding:7px 16px 7px 0;white-space:nowrap}
+#feed-health-panel th{font-weight:600}
+#feed-health-panel .num{text-align:right}
+.bar .warn{color:var(--risk);font-weight:600}
+.lead{padding:28px 0 36px}
+h1{font-size:clamp(27px,3.4vw,40px);line-height:1.12;font-weight:600;letter-spacing:-.015em;max-width:52ch}
+.lead p{margin-top:14px;max-width:66ch;color:var(--ink2)}
+h2{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+
+.f{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:22px;border-radius:2px;background:var(--neu);color:#fff;font:700 15px/1 var(--face);font-style:normal}
+.t-risk_alert{background:var(--risk)}
+.t-negative{background:var(--neg);color:#1d1000}
+.t-positive{background:var(--pos)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:22px;font-size:15px}
+.key{display:inline-flex;align-items:center;gap:8px;padding:4px 0;border-bottom:2px solid transparent}
+.key:hover{border-color:var(--rail-d)}
+.key[aria-pressed=true]{border-color:var(--ink)}
+
+.shelf{display:grid;grid-template-columns:repeat(var(--bays),minmax(0,1fr)) minmax(0,1.7fr)}
+.bay{display:grid;grid-row:span 2;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:0;min-width:0}
+.bay .stack{align-self:end;display:flex;flex-wrap:wrap-reverse;gap:3px;padding:0 6px;min-height:44px}
+.bay .stack .f{width:calc((100% - 6px)/3);height:44px;font-size:20px;cursor:pointer;transition:opacity .15s}
+.bay.back .stack .f{width:calc((100% - 12.1px)/5)}
+.f.dim{opacity:.16}
+.stack .f:not(.dim):hover{outline:3px solid var(--ink);outline-offset:-3px}
+.gap{align-self:end;margin:0 6px;height:91px;display:flex;align-items:center;justify-content:center;text-align:center;border:2px dashed var(--rail-d);border-bottom:0;font-size:14px;line-height:1.3;color:var(--ink2)}
+.tag{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:20px 6px 0;isolation:isolate}
+.tag:before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:30px;background:var(--rail);border-top:4px solid var(--rail-d)}
+.tag .tag-name,.tag .tag-row,.tag .tag-was{display:block;background:var(--tag);padding:0 8px;white-space:nowrap}
+.tag .tag-name{padding-top:8px;border-radius:3px 3px 0 0;font:600 16px/1.2 var(--cond);font-stretch:75%;white-space:nowrap}
+.tag .tag-row{display:flex;align-items:center;gap:8px}
+.tag b{font:700 46px/1.05 var(--cond);font-stretch:75%;letter-spacing:-.02em}
+.tag-unit{font:400 13px/1.15 var(--cond);font-stretch:75%}
+.tag .tag-was{padding-bottom:8px;border-radius:0 0 3px 3px;font:400 14px/1.2 var(--cond);font-stretch:75%}
+.back .tag>span:not(.flag){background:var(--white)}
+.tag:hover>span:not(.flag){filter:brightness(.95)}
+.tag[aria-pressed=true]>span:not(.flag){background:var(--ink);color:#fff}
+.flag{position:absolute;right:3px;top:9px;background:var(--risk);color:#fff;border-radius:2px;padding:1px 7px;font:600 14px/1.4 var(--cond);font-stretch:75%}
+.note{font-size:14px;color:var(--ink2);max-width:72ch}
+.shelf+.note{margin-top:18px}
+
+.two{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:64px;margin:68px 0}
+.watch{margin-top:20px}
+.watch li{display:flex;gap:16px;padding:0 0 26px}
+.watch .f{margin-top:3px;width:22px;height:27px;font-size:17px}
+.watch h3{font-size:21px;line-height:1.25;font-weight:600;letter-spacing:-.005em;text-wrap:balance}
+.watch a,.story a{text-decoration-line:none}
+.watch a:hover,.story a:hover{text-decoration-line:underline}
+.watch p{margin-top:6px;max-width:64ch}
+.watch .why{font-size:14px;color:var(--ink2)}
+.rets{margin:16px 0 14px}
+.ret{display:grid;grid-template-columns:112px 1fr auto;align-items:center;width:100%;padding:7px 8px;margin:0 -8px;border-radius:3px}
+.ret:hover{background:#DFE6E4}
+.ret[aria-pressed=true]{background:var(--ink);color:#fff}
+.ret .stack{display:flex;flex-wrap:wrap;gap:3px}
+
+.tools{position:sticky;top:0;z-index:2;background:var(--floor);display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;padding:14px 0;border-bottom:4px solid var(--rail-d)}
+.tools h2{margin-right:auto}
+.tools input,.tools select{font:inherit;font-size:15px;color:var(--ink);background:var(--white);border:1px solid var(--rail-d);border-radius:3px;padding:8px 10px;height:40px}
+.tools input{width:260px}
+.tools input::placeholder{color:var(--ink2);opacity:1}
+#status{font-size:15px;padding:14px 0 0;min-height:38px;color:var(--ink2)}
+#status button,#pop button{text-decoration:underline;text-underline-offset:3px;margin-left:10px}
+.day{padding-top:20px}
+.day>h3{font-size:16px;font-weight:600;padding-bottom:4px}
+.story{display:grid;grid-template-columns:112px minmax(0,1fr) 180px;gap:20px;padding:13px 0;border-bottom:1px solid var(--line);scroll-margin-top:90px}
+.story.hit{background:var(--tag);box-shadow:0 0 0 10px var(--tag)}
+.tone{display:flex;gap:9px;align-items:center;align-self:start;font-size:14px;color:var(--ink2)}
+.story h4{font-size:17px;line-height:1.3;font-weight:600}
+.story p{font-size:15px;color:var(--ink2);margin-top:3px;max-width:74ch}
+.meta{font-size:14px;color:var(--ink2);line-height:1.4}
+.meta b{font-weight:400;color:var(--ink)}
+[hidden]{display:none!important}
+#tip{position:fixed;z-index:9;pointer-events:none;max-width:290px;background:var(--ink);color:#fff;border-radius:3px;padding:9px 12px;font-size:14px;line-height:1.35}
+#tip span{display:block;opacity:.8;margin-top:3px}
+#pop{position:fixed;z-index:5;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:3px;padding:12px 18px;font-size:15px;max-width:calc(100vw - 32px)}
+footer{margin-top:44px}
+@media(max-width:1120px){.shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bay .stack,.gap{margin-top:28px}
+.back{grid-column:1/-1}
+.bay .stack .f{width:44px!important}}
+@media(max-width:900px){.two{grid-template-columns:1fr;gap:44px}
+.story{grid-template-columns:minmax(0,1fr) 150px}
+.tone{grid-column:1/-1;margin-bottom:-14px}}
+@media(max-width:560px){.wrap{padding:0 16px 96px}
+.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}
+.story{grid-template-columns:1fr;gap:8px}
+.tone{margin:0}
+.tools{position:static}
+.tools h2{width:100%}
+.tools input{flex:1;width:auto;min-width:0}
+.bar strong{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}
+*{transition:none!important}}
+</style>
 </head>
 <body>
   <div class="wrap">
-    <header class="topbar">
-      <div class="brand">
-        <h1>CPG Market Pulse</h1>
-        <p>Automated retail &amp; CPG signal intelligence &mdash; public feeds only, citation-verified</p>
-      </div>
-      <div class="status-strip">
-        <span class="badge badge-live">LIVE</span>
-        <span class="pill pill-ok">4/4 Feeds OK</span>
-        <span class="timestamp">Updated Dec 20, 2026 · 01:03 UTC</span>
-      </div>
+    <header class="bar">
+      <strong>CPG Market Pulse</strong>
+      <span>Live feeds, updated Dec 20, 2026, 01:28 UTC</span>
+      <button type="button" id="feed-health-toggle" aria-expanded="false" aria-controls="feed-health-panel">4 of 4 feeds working</button>
     </header>
-
-    <section class="kpis" aria-label="Key Performance Indicators">
-      <div class="kpi">
-        <div class="label">Current 7d Signals</div>
-        <div class="val kpi-accent">39</div>
-        <div class="sub">+39 vs Prior 7d (0)</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Active Spike Buckets</div>
-        <div class="val kpi-amber">0</div>
-        <div class="sub">Cold-start baseline (awaiting prior 7d history)</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Top Mentioned Retailer</div>
-        <div class="val kpi-teal">3-way tie (3)</div>
-        <div class="sub">Amazon, Kroger, Walmart · 3 mentions each</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Total Deduplicated Archive</div>
-        <div class="val">39</div>
-        <div class="sub">5 risk alerts &middot; 24 untagged</div>
-      </div>
-    </section>
-
-    <section class="charts-grid">
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Bucket Volume (Current 7d vs Prior 7d)</h2>
-          <span class="panel-sub">Inline SVG &middot; Velocity status</span>
-        </div>
-        <svg class="chart-svg" viewBox="0 0 560 324" width="100%" role="img" aria-label="Theme Bucket Volume: Current 7d vs Prior 7d">
-      <g transform="translate(132, 12)">
-        <rect x="0" y="0" width="12" height="8" rx="2" fill="#38bdf8"/>
-        <text x="17" y="8" fill="#cbd5e1" font-size="11">Current 7d</text>
-        <rect x="92" y="0" width="12" height="8" rx="2" fill="#475569"/>
-        <text x="109" y="8" fill="#94a3b8" font-size="11">Prior 7d</text>
-      </g>
-      <line x1="132.0" y1="30" x2="132.0" y2="300" stroke="#1e293b" stroke-dasharray="3 3"/><text x="132.0" y="317" text-anchor="middle" fill="#64748b" font-size="10">0</text><line x1="310.0" y1="30" x2="310.0" y2="300" stroke="#1e293b" stroke-dasharray="3 3"/><text x="310.0" y="317" text-anchor="middle" fill="#64748b" font-size="10">4</text><line x1="488.0" y1="30" x2="488.0" y2="300" stroke="#1e293b" stroke-dasharray="3 3"/><text x="488.0" y="317" text-anchor="middle" fill="#64748b" font-size="10">8</text>
-      
-      <g>
-        <text x="122" y="51" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Pricing</text>
-        <rect x="132" y="39" width="356" height="11" rx="3" fill="#1e293b"/>
-        <rect x="132" y="39" width="89.0" height="11" rx="3" fill="#38bdf8"/>
-        <text x="227.0" y="48" fill="#e2e8f0" font-size="10.5" font-weight="600">2</text>
-        <rect x="132" y="54" width="356" height="9" rx="3" fill="#1e293b"/>
-        <rect x="132" y="54" width="0.0" height="9" rx="3" fill="#475569"/>
-        <text x="138.0" y="62" fill="#94a3b8" font-size="10">0</text>
-        <text x="554" y="53" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" letter-spacing="0.04em">BASELINE</text>
-      </g>
-      <g>
-        <text x="122" y="95" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Promo</text>
-        <rect x="132" y="83" width="356" height="11" rx="3" fill="#1e293b"/>
-        <rect x="132" y="83" width="133.5" height="11" rx="3" fill="#38bdf8"/>
-        <text x="271.5" y="92" fill="#e2e8f0" font-size="10.5" font-weight="600">3</text>
-        <rect x="132" y="98" width="356" height="9" rx="3" fill="#1e293b"/>
-        <rect x="132" y="98" width="0.0" height="9" rx="3" fill="#475569"/>
-        <text x="138.0" y="106" fill="#94a3b8" font-size="10">0</text>
-        <text x="554" y="97" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" letter-spacing="0.04em">BASELINE</text>
-      </g>
-      <g>
-        <text x="122" y="139" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Private Label</text>
-        <rect x="132" y="127" width="356" height="11" rx="3" fill="#1e293b"/>
-        <rect x="132" y="127" width="0.0" height="11" rx="3" fill="#38bdf8"/>
-        <text x="138.0" y="136" fill="#e2e8f0" font-size="10.5" font-weight="600">0</text>
-        <rect x="132" y="142" width="356" height="9" rx="3" fill="#1e293b"/>
-        <rect x="132" y="142" width="0.0" height="9" rx="3" fill="#475569"/>
-        <text x="138.0" y="150" fill="#94a3b8" font-size="10">0</text>
-        <text x="554" y="141" text-anchor="end" fill="#475569" font-size="10" font-weight="700" letter-spacing="0.04em">NO HITS</text>
-      </g>
-      <g>
-        <text x="122" y="183" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Supply Chain</text>
-        <rect x="132" y="171" width="356" height="11" rx="3" fill="#1e293b"/>
-        <rect x="132" y="171" width="356.0" height="11" rx="3" fill="#38bdf8"/>
-        <text x="494.0" y="180" fill="#e2e8f0" font-size="10.5" font-weight="600">8</text>
-        <rect x="132" y="186" width="356" height="9" rx="3" fill="#1e293b"/>
-        <rect x="132" y="186" width="0.0" height="9" rx="3" fill="#475569"/>
-        <text x="138.0" y="194" fill="#94a3b8" font-size="10">0</text>
-        <text x="554" y="185" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" letter-spacing="0.04em">BASELINE</text>
-      </g>
-      <g>
-        <text x="122" y="227" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Consumer Demand</text>
-        <rect x="132" y="215" width="356" height="11" rx="3" fill="#1e293b"/>
-        <rect x="132" y="215" width="133.5" height="11" rx="3" fill="#38bdf8"/>
-        <text x="271.5" y="224" fill="#e2e8f0" font-size="10.5" font-weight="600">3</text>
-        <rect x="132" y="230" width="356" height="9" rx="3" fill="#1e293b"/>
-        <rect x="132" y="230" width="0.0" height="9" rx="3" fill="#475569"/>
-        <text x="138.0" y="238" fill="#94a3b8" font-size="10">0</text>
-        <text x="554" y="229" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" letter-spacing="0.04em">BASELINE</text>
-      </g>
-      <g>
-        <text x="122" y="271" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Tariffs Trade</text>
-        <rect x="132" y="259" width="356" height="11" rx="3" fill="#1e293b"/>
-        <rect x="132" y="259" width="133.5" height="11" rx="3" fill="#38bdf8"/>
-        <text x="271.5" y="268" fill="#e2e8f0" font-size="10.5" font-weight="600">3</text>
-        <rect x="132" y="274" width="356" height="9" rx="3" fill="#1e293b"/>
-        <rect x="132" y="274" width="0.0" height="9" rx="3" fill="#475569"/>
-        <text x="138.0" y="282" fill="#94a3b8" font-size="10">0</text>
-        <text x="554" y="273" text-anchor="end" fill="#64748b" font-size="10" font-weight="700" letter-spacing="0.04em">BASELINE</text>
-      </g>
-    </svg>
-        <p class="chart-note">Share of Voice % is computed over total Current 7d signals (39). Total bucket hits (19) may exceed or fall below 100% due to multi-tagging or untagged general stories (24 in archive).</p>
-      </div>
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Retailer Mentions Leaderboard</h2>
-          <span class="panel-sub">Word-boundary matched entities</span>
-        </div>
-        <svg class="chart-svg" viewBox="0 0 560 312" width="100%" role="img" aria-label="Retailer Mentions Leaderboard">
-      <text x="132" y="19" fill="#94a3b8" font-size="11">Total mentions across deduplicated archive</text>
-      <text x="554" y="19" text-anchor="end" fill="#94a3b8" font-size="11">Mentions</text>
-      
-      <g>
-        <text x="122" y="51" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Amazon</text>
-        <rect x="132" y="40" width="364" height="15" rx="4" fill="#1e293b"/>
-        <rect x="132" y="40" width="364.0" height="15" rx="4" fill="#10b981"/>
-        <text x="554" y="52" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">3</text>
-      </g>
-      <g>
-        <text x="122" y="87" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Kroger</text>
-        <rect x="132" y="76" width="364" height="15" rx="4" fill="#1e293b"/>
-        <rect x="132" y="76" width="364.0" height="15" rx="4" fill="#2dd4bf"/>
-        <text x="554" y="88" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">3</text>
-      </g>
-      <g>
-        <text x="122" y="123" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Walmart</text>
-        <rect x="132" y="112" width="364" height="15" rx="4" fill="#1e293b"/>
-        <rect x="132" y="112" width="364.0" height="15" rx="4" fill="#2dd4bf"/>
-        <text x="554" y="124" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">3</text>
-      </g>
-      <g>
-        <text x="122" y="159" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Target</text>
-        <rect x="132" y="148" width="364" height="15" rx="4" fill="#1e293b"/>
-        <rect x="132" y="148" width="242.7" height="15" rx="4" fill="#2dd4bf"/>
-        <text x="554" y="160" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">2</text>
-      </g>
-      <g>
-        <text x="122" y="195" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Costco</text>
-        <rect x="132" y="184" width="364" height="15" rx="4" fill="#1e293b"/>
-        <rect x="132" y="184" width="121.3" height="15" rx="4" fill="#2dd4bf"/>
-        <text x="554" y="196" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">1</text>
-      </g>
-      <g>
-        <text x="122" y="231" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Aldi</text>
-        <rect x="132" y="220" width="364" height="15" rx="4" fill="#1e293b"/>
-        <rect x="132" y="220" width="0.0" height="15" rx="4" fill="#334155"/>
-        <text x="554" y="232" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">0</text>
-      </g>
-      <g>
-        <text x="122" y="267" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">Dollar General</text>
-        <rect x="132" y="256" width="364" height="15" rx="4" fill="#1e293b"/>
-        <rect x="132" y="256" width="0.0" height="15" rx="4" fill="#334155"/>
-        <text x="554" y="268" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">0</text>
-      </g>
-    </svg>
-      </div>
-    </section>
-
-    <section class="panel" aria-label="Executive Intelligence Brief">
-      <div class="panel-head">
-        <h2>Executive Intelligence Brief &mdash; Top 3 Signals to Watch</h2>
-        <span class="pill pill-ok">3/3 Verified</span>
-      </div>
-      <p class="panel-sub" style="margin: 0 0 12px;">Deterministic signal-scored synthesis (offline safe).</p>
-      <div class="brief-grid">
-        
-        <article class="brief-card">
-          <div class="brief-top">
-            <span class="brief-rank">01</span>
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="chip-theme">Tariffs Trade</span>
-            <span class="brief-date">2026-12-17</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/senator-calls-retailers-keep-tariff-refunds-out-of-executive-pay-packages/886164" target="_blank" rel="noopener noreferrer">Senator calls on retailers to keep tariff refunds out of executive pay packages</a></h3>
-          <p>Edward Markey of Massachusetts sent letters to the leadership at companies with the biggest reimbursements, including Amazon, Walmart and Target.</p>
-          <div class="brief-foot">
-            <span class="source-label">Retail Dive</span>
-            <span class="verified-mark">&#10003; Verified Source</span>
-          </div>
-        </article>
-
-        <article class="brief-card">
-          <div class="brief-top">
-            <span class="brief-rank">02</span>
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="chip-theme">Pricing</span>
-            <span class="brief-date">2026-12-18</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/core-producer-prices-rise-49-spurred-by-tariffs-ai-supply-shocks/886023" target="_blank" rel="noopener noreferrer">Core producer prices rise 4.9%, spurred by tariffs, AI supply shocks</a></h3>
-          <p>“Inflation is persistently too high, and its risks are tilted to the upside,” John Williams, president of the Federal Reserve Bank of New York, said in a speech.</p>
-          <div class="brief-foot">
-            <span class="source-label">Supply Chain Dive</span>
-            <span class="verified-mark">&#10003; Verified Source</span>
-          </div>
-        </article>
-
-        <article class="brief-card">
-          <div class="brief-top">
-            <span class="brief-rank">03</span>
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="chip-theme">General</span>
-            <span class="brief-date">2026-12-18</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/kroger-store-investments-employment-growth-grocery-supermarkets/886275" target="_blank" rel="noopener noreferrer">Kroger touts store investments, job creation as it faces blowback over layoffs</a></h3>
-          <p>The grocer said it expects capital spending on store-related projects to total $2 billion in 2026 and that it created about 6,800 new jobs this year.</p>
-          <div class="brief-foot">
-            <span class="source-label">Grocery Dive</span>
-            <span class="verified-mark">&#10003; Verified Source</span>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section class="panel" aria-label="Theme Bucket Table">
-      <div class="panel-head">
-        <h2>Theme Bucket Velocity Breakdown</h2>
-        <span class="panel-sub">Share of voice % computed over Current 7d signals</span>
-      </div>
-      <div style="overflow-x:auto;">
+    <section id="feed-health-panel" aria-label="Feed status" hidden>
         <table>
-          <thead>
-            <tr>
-              <th>Bucket</th>
-              <th class="num">Current 7d</th>
-              <th class="num">Prior 7d</th>
-              <th class="num">Delta</th>
-              <th class="num">SOV %</th>
-              <th>Status</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Feed</th><th>Status</th><th class="num">Stories</th><th>Last fetched</th><th>Address</th></tr></thead>
           <tbody>
-        <tr>
-          <td>Pricing</td>
-          <td class="num">2</td>
-          <td class="num">0</td>
-          <td class="num delta-pos">+2</td>
-          <td class="num">5.1%</td>
-          <td><span class="status status-baseline">BASELINE</span></td>
-        </tr>
-
-        <tr>
-          <td>Promo</td>
-          <td class="num">3</td>
-          <td class="num">0</td>
-          <td class="num delta-pos">+3</td>
-          <td class="num">7.7%</td>
-          <td><span class="status status-baseline">BASELINE</span></td>
-        </tr>
-
-        <tr>
-          <td>Private Label</td>
-          <td class="num">0</td>
-          <td class="num">0</td>
-          <td class="num delta-flat">0</td>
-          <td class="num">0.0%</td>
-          <td><span class="status status-no_hits">NO HITS</span></td>
-        </tr>
-
-        <tr>
-          <td>Supply Chain</td>
-          <td class="num">8</td>
-          <td class="num">0</td>
-          <td class="num delta-pos">+8</td>
-          <td class="num">20.5%</td>
-          <td><span class="status status-baseline">BASELINE</span></td>
-        </tr>
-
-        <tr>
-          <td>Consumer Demand</td>
-          <td class="num">3</td>
-          <td class="num">0</td>
-          <td class="num delta-pos">+3</td>
-          <td class="num">7.7%</td>
-          <td><span class="status status-baseline">BASELINE</span></td>
-        </tr>
-
-        <tr>
-          <td>Tariffs Trade</td>
-          <td class="num">3</td>
-          <td class="num">0</td>
-          <td class="num delta-pos">+3</td>
-          <td class="num">7.7%</td>
-          <td><span class="status status-baseline">BASELINE</span></td>
-        </tr>
+          <tr><td>Food Dive</td><td>OK</td>
+          <td class="num">10</td><td>Dec 20, 2026, 01:03 UTC</td>
+          <td><a href="https://www.fooddive.com/feeds/news" target="_blank" rel="noopener noreferrer">https://www.fooddive.com/feeds/news</a></td></tr>
+          <tr><td>Grocery Dive</td><td>OK</td>
+          <td class="num">10</td><td>Dec 20, 2026, 01:03 UTC</td>
+          <td><a href="https://www.grocerydive.com/feeds/news" target="_blank" rel="noopener noreferrer">https://www.grocerydive.com/feeds/news</a></td></tr>
+          <tr><td>Retail Dive</td><td>OK</td>
+          <td class="num">10</td><td>Dec 20, 2026, 01:03 UTC</td>
+          <td><a href="https://www.retaildive.com/feeds/news/" target="_blank" rel="noopener noreferrer">https://www.retaildive.com/feeds/news/</a></td></tr>
+          <tr><td>Supply Chain Dive</td><td>OK</td>
+          <td class="num">10</td><td>Dec 20, 2026, 01:03 UTC</td>
+          <td><a href="https://www.supplychaindive.com/feeds/news/" target="_blank" rel="noopener noreferrer">https://www.supplychaindive.com/feeds/news/</a></td></tr>
           </tbody>
         </table>
-      </div>
-      <p class="chart-note">Share of Voice % is computed over total Current 7d signals (39). Total bucket hits (19) may exceed or fall below 100% due to multi-tagging or untagged general stories (24 in archive).</p>
     </section>
-
-    <section class="panel" aria-label="Interactive Signal Feed">
-      <div class="panel-head">
-        <h2>Interactive Signal Feed</h2>
-        <span class="count-badge" id="result-count">39 of 39 shown</span>
+    <main>
+      <div class="lead">
+        <h1>Supply chain leads this week with 8 of 39 stories.<br>Private label has none.</h1>
+        <p>This is the first week on file, so these are starting counts. Week-over-week change appears once there is a prior week to compare.</p>
       </div>
-      <div class="controls">
-        <div class="search-row">
-          <input type="search" id="signal-search" placeholder="Search headlines, summaries, retailers, or themes..." aria-label="Search signals">
-          <button type="button" class="filter-pill active" id="reset-filters" data-filter-type="all" data-filter-val="all">All Signals</button>
-          <button type="button" class="filter-pill pill-risk" data-filter-type="sentiment" data-filter-val="risk_alert">Risk Alert (5)</button>
-          <button type="button" class="filter-pill" data-filter-type="untagged" data-filter-val="untagged">Untagged / General (24)</button>
-        </div>
-        <div class="pill-row">
-          <span class="pill-group-label">Themes:</span>
-          <button type="button" class="filter-pill" data-filter-type="theme" data-filter-val="pricing">Pricing</button><button type="button" class="filter-pill" data-filter-type="theme" data-filter-val="promo">Promo</button><button type="button" class="filter-pill" data-filter-type="theme" data-filter-val="private_label">Private Label</button><button type="button" class="filter-pill" data-filter-type="theme" data-filter-val="supply_chain">Supply Chain</button><button type="button" class="filter-pill" data-filter-type="theme" data-filter-val="consumer_demand">Consumer Demand</button><button type="button" class="filter-pill" data-filter-type="theme" data-filter-val="tariffs_trade">Tariffs Trade</button>
-        </div>
-        <div class="pill-row"><span class="pill-group-label">Retailers:</span><button type="button" class="filter-pill pill-retailer" data-filter-type="retailer" data-filter-val="amazon">Amazon</button><button type="button" class="filter-pill pill-retailer" data-filter-type="retailer" data-filter-val="kroger">Kroger</button><button type="button" class="filter-pill pill-retailer" data-filter-type="retailer" data-filter-val="walmart">Walmart</button><button type="button" class="filter-pill pill-retailer" data-filter-type="retailer" data-filter-val="target">Target</button><button type="button" class="filter-pill pill-retailer" data-filter-type="retailer" data-filter-val="costco">Costco</button></div>
-        <div class="pill-row">
-          <span class="pill-group-label">Sources:</span>
-          <button type="button" class="filter-pill pill-source" data-filter-type="source" data-filter-val="food_dive">Food Dive</button><button type="button" class="filter-pill pill-source" data-filter-type="source" data-filter-val="grocery_dive">Grocery Dive</button><button type="button" class="filter-pill pill-source" data-filter-type="source" data-filter-val="retail_dive">Retail Dive</button><button type="button" class="filter-pill pill-source" data-filter-type="source" data-filter-val="supply_chain_dive">Supply Chain Dive</button>
-        </div>
+      <section aria-label="Stories by theme, last 7 days">
+      <div class="keys" role="group" aria-label="Filter by tone"><button type="button" class="key" data-k="tone" data-v="risk_alert" data-n="Risk alert" aria-pressed="false"><i class="f t-risk_alert" aria-hidden="true">!</i>Risk alert <b>5</b></button><button type="button" class="key" data-k="tone" data-v="negative" data-n="Negative" aria-pressed="false"><i class="f t-negative" aria-hidden="true">−</i>Negative <b>6</b></button><button type="button" class="key" data-k="tone" data-v="positive" data-n="Positive" aria-pressed="false"><i class="f t-positive" aria-hidden="true">+</i>Positive <b>4</b></button><button type="button" class="key" data-k="tone" data-v="neutral" data-n="Neutral" aria-pressed="false"><i class="f t-neutral" aria-hidden="true"></i>Neutral <b>24</b></button></div>
+      <div class="shelf" style="--bays:6">
+      <div class="bay">
+        <div class="stack" role="img" aria-label="8 stories: 1 risk alert, 7 neutral"><i class="f t-risk_alert" data-id="s12" data-tip="Campbell’s freight costs pushed higher by truck driver shortage" data-sub="Risk alert, Supply Chain Dive">!</i><i class="f t-neutral" data-id="s2" data-tip="Mary Kay taps R&amp;D vet to serve as chief supply chain officer" data-sub="Neutral, Supply Chain Dive"></i><i class="f t-neutral" data-id="s8" data-tip="Puma slows down, Kourtney Kardashian Barker’s brand inks acquisition deal" data-sub="Neutral, Retail Dive"></i><i class="f t-neutral" data-id="s26" data-tip="Hy-Vee names 4 new C-suite executives" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s27" data-tip="2026’s top supply chain executive hires" data-sub="Neutral, Supply Chain Dive"></i><i class="f t-neutral" data-id="s33" data-tip="Stellantis reveals plans to periodically idle 11 North America plants in Q1" data-sub="Neutral, Supply Chain Dive"></i><i class="f t-neutral" data-id="s34" data-tip="FedEx’s peak season operations receive a helping hand from robots" data-sub="Neutral, Supply Chain Dive"></i><i class="f t-neutral" data-id="s35" data-tip="Sprouts invests $150M in new distribution center" data-sub="Neutral, Grocery Dive"></i></div>
+        <button type="button" class="tag" data-k="theme" data-v="supply_chain" data-n="Supply chain" aria-pressed="false">
+          <span class="tag-name">Supply chain</span>
+          <span class="tag-row"><b>8</b><span class="tag-unit">21% of<br>stories</span></span>
+          <span class="tag-was">No prior week yet</span>
+        </button>
       </div>
-      <div class="signal-list" id="signal-list">
-        
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="negative"
-          data-search="beyond meat ousts ceo and cuts 7% of workforce the plant-based company&#x27;s board said new leadership is needed as financial performance has &quot;not met expectations.&quot; food_dive   negative">
-          <div class="signal-head">
-            <span class="sentiment sentiment-negative">Negative</span>
-            <span class="signal-meta">2026-12-18 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/beyond-meat-ceo-founder-exit-corporate-layoffs/886358" target="_blank" rel="noopener noreferrer">Beyond Meat ousts CEO and cuts 7% of workforce</a></h3>
-          <p class="signal-summary">The plant-based company&#x27;s board said new leadership is needed as financial performance has &quot;not met expectations.&quot;</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="retail_dive"
-          data-sentiment="neutral"
-          data-search="where are the holiday mall shoppers? there’s one less saturday in the season this year and black friday provided a boost, but footfall began to slow down even earlier for many mall stores. retail_dive   neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-18 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/where-are-the-holiday-mall-shoppers/886284" target="_blank" rel="noopener noreferrer">Where are the holiday mall shoppers?</a></h3>
-          <p class="signal-summary">There’s one less Saturday in the season this year and Black Friday provided a boost, but footfall began to slow down even earlier for many mall stores.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="supply_chain"
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="neutral"
-          data-search="mary kay taps r&amp;d vet to serve as chief supply chain officer deanna fell will now lead manufacturing, procurement, engineering, planning, transportation, distribution and logistics for the beauty company. supply_chain_dive supply_chain  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-18 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/mary-kay-taps-rd-vet-to-serve-as-chief-supply-chain-officer/886192" target="_blank" rel="noopener noreferrer">Mary Kay taps R&amp;D vet to serve as chief supply chain officer</a></h3>
-          <p class="signal-summary">Deanna Fell will now lead manufacturing, procurement, engineering, planning, transportation, distribution and logistics for the beauty company.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Supply Chain</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="kroger"
-          data-source="grocery_dive"
-          data-sentiment="risk_alert"
-          data-search="kroger touts store investments, job creation as it faces blowback over layoffs the grocer said it expects capital spending on store-related projects to total $2 billion in 2026 and that it created about 6,800 new jobs this year. grocery_dive  kroger risk_alert">
-          <div class="signal-head">
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="signal-meta">2026-12-18 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/kroger-store-investments-employment-growth-grocery-supermarkets/886275" target="_blank" rel="noopener noreferrer">Kroger touts store investments, job creation as it faces blowback over layoffs</a></h3>
-          <p class="signal-summary">The grocer said it expects capital spending on store-related projects to total $2 billion in 2026 and that it created about 6,800 new jobs this year.</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Kroger</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="retail_dive"
-          data-sentiment="negative"
-          data-search="nike’s turnaround may be running into more trouble in the activewear giant’s q2, problem areas continued to struggle and even its performance business — previously a bright spot — fell flat. retail_dive   negative">
-          <div class="signal-head">
-            <span class="sentiment sentiment-negative">Negative</span>
-            <span class="signal-meta">2026-12-18 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/nike-turnaround-running-into-trouble-q2-earnings-sales-declines/886265" target="_blank" rel="noopener noreferrer">Nike’s turnaround may be running into more trouble</a></h3>
-          <p class="signal-summary">In the activewear giant’s Q2, problem areas continued to struggle and even its performance business — previously a bright spot — fell flat.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="kroger"
-          data-source="grocery_dive"
-          data-sentiment="neutral"
-          data-search="the friday checkout: kroger’s reinvention plan has hit turbulence the grocer is trying to refocus attention on its efforts to support store workers and local communities. will that strategy work? grocery_dive  kroger neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-18 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/the-friday-checkout-krogers-reinvention-plan-has-hit-turbulence/886264" target="_blank" rel="noopener noreferrer">The Friday Checkout: Kroger’s reinvention plan has hit turbulence</a></h3>
-          <p class="signal-summary">The grocer is trying to refocus attention on its efforts to support store workers and local communities. Will that strategy work?</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Kroger</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="pricing,promo"
-          data-retailers=""
-          data-source="grocery_dive"
-          data-sentiment="neutral"
-          data-search="nyc’s surveillance pricing ban takes effect the law allows the city to investigate suspected violators and issue fines, though it carves out exceptions for real discounts, loyalty programs and more. grocery_dive pricing promo  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-18 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/nycs-surveillance-pricing-ban-takes-effect/886299" target="_blank" rel="noopener noreferrer">NYC’s surveillance pricing ban takes effect</a></h3>
-          <p class="signal-summary">The law allows the city to investigate suspected violators and issue fines, though it carves out exceptions for real discounts, loyalty programs and more.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Pricing</span> <span class="tag tag-theme">Promo</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="pricing,tariffs_trade"
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="risk_alert"
-          data-search="core producer prices rise 4.9%, spurred by tariffs, ai supply shocks “inflation is persistently too high, and its risks are tilted to the upside,” john williams, president of the federal reserve bank of new york, said in a speech. supply_chain_dive pricing tariffs_trade  risk_alert">
-          <div class="signal-head">
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="signal-meta">2026-12-18 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/core-producer-prices-rise-49-spurred-by-tariffs-ai-supply-shocks/886023" target="_blank" rel="noopener noreferrer">Core producer prices rise 4.9%, spurred by tariffs, AI supply shocks</a></h3>
-          <p class="signal-summary">“Inflation is persistently too high, and its risks are tilted to the upside,” John Williams, president of the Federal Reserve Bank of New York, said in a speech.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Pricing</span> <span class="tag tag-theme">Tariffs Trade</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="promo,supply_chain"
-          data-retailers=""
-          data-source="retail_dive"
-          data-sentiment="neutral"
-          data-search="puma slows down, kourtney kardashian barker’s brand inks acquisition deal a licensing partner with the athletics company failed to pay its fees, while the quality group aims to expand lemme’s distribution and product lineup. retail_dive promo supply_chain  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-18 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/puma-slows-down-kourtney-kardashian-barkers-brand-inks-acquisition-deal/886255" target="_blank" rel="noopener noreferrer">Puma slows down, Kourtney Kardashian Barker’s brand inks acquisition deal</a></h3>
-          <p class="signal-summary">A licensing partner with the athletics company failed to pay its fees, while The Quality Group aims to expand Lemme’s distribution and product lineup.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Promo</span> <span class="tag tag-theme">Supply Chain</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="positive"
-          data-search="leftovers: general mills goes big with shaq | international delight gets real the food giant is collaborating with the basketball star on products spanning cereal and snacks, while mars-owned trü frü launches a new indulgence line. food_dive   positive">
-          <div class="signal-head">
-            <span class="sentiment sentiment-positive">Positive</span>
-            <span class="signal-meta">2026-12-18 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/leftovers-shaquille-oneal-general-mills-real-international-delight-danone-tru-fru-cherry-truffles/886287" target="_blank" rel="noopener noreferrer">Leftovers: General Mills goes big with Shaq | International Delight gets real</a></h3>
-          <p class="signal-summary">The food giant is collaborating with the basketball star on products spanning cereal and snacks, while Mars-owned Trü Frü launches a new indulgence line.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="neutral"
-          data-search="grocery store sales trends reveal changing tides in packaging mckinsey says packaging suppliers may need “bolder portfolio choices” to capture growing segments. food_dive   neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-18 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/grocery-store-sales-trends-reveal-changing-tides-in-packaging/877280" target="_blank" rel="noopener noreferrer">Grocery store sales trends reveal changing tides in packaging</a></h3>
-          <p class="signal-summary">McKinsey says packaging suppliers may need “bolder portfolio choices” to capture growing segments.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="walmart"
-          data-source="grocery_dive"
-          data-sentiment="neutral"
-          data-search="grocers focus on meal deals for winter holidays several supermarket chains, including wegmans and walmart, are offering bundles with ham as the centerpiece. grocery_dive  walmart neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-18 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/grocers-ham-meal-deals-winter-holidays-walmart-wegmans/886242" target="_blank" rel="noopener noreferrer">Grocers focus on meal deals for winter holidays</a></h3>
-          <p class="signal-summary">Several supermarket chains, including Wegmans and Walmart, are offering bundles with ham as the centerpiece.</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Walmart</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="supply_chain"
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="risk_alert"
-          data-search="campbell’s freight costs pushed higher by truck driver shortage the food maker’s transportation costs exceeded the double-digit increase expected in the first quarter, evp and cfo todd cunfer said. supply_chain_dive supply_chain  risk_alert">
-          <div class="signal-head">
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="signal-meta">2026-12-18 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/campbells-freight-costs-pushed-higher-by-truck-driver-shortage/886112" target="_blank" rel="noopener noreferrer">Campbell’s freight costs pushed higher by truck driver shortage</a></h3>
-          <p class="signal-summary">The food maker’s transportation costs exceeded the double-digit increase expected in the first quarter, EVP and CFO Todd Cunfer said.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Supply Chain</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="amazon"
-          data-source="retail_dive"
-          data-sentiment="neutral"
-          data-search="new york city passes bill tightening oversight on amazon delivery model amazon has threatened to move last-mile operations out of the city if the delivery protection act passed. now, the bill is a step away from becoming law. retail_dive  amazon neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/new-york-city-passes-bill-tightening-oversight-on-amazon-delivery-model/886254" target="_blank" rel="noopener noreferrer">New York City passes bill tightening oversight on Amazon delivery model</a></h3>
-          <p class="signal-summary">Amazon has threatened to move last-mile operations out of the city if the Delivery Protection Act passed. Now, the bill is a step away from becoming law.</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Amazon</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="retail_dive"
-          data-sentiment="neutral"
-          data-search="adidas appoints cio to executive board dan barnicle has been selected for a term of three years as the company integrates tech more into its business. retail_dive   neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/adidas-appoints-cio-executive-board/885908" target="_blank" rel="noopener noreferrer">Adidas appoints CIO to executive board</a></h3>
-          <p class="signal-summary">Dan Barnicle has been selected for a term of three years as the company integrates tech more into its business.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="neutral"
-          data-search="darling abandons collagen business spinout the company scrapped a joint venture with tessenderlo group after regulatory conditions “made it impossible to execute on terms that made financial sense.” food_dive   neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/Darling-ends-tessenderlo-collagen-spinout-ingredients/886187" target="_blank" rel="noopener noreferrer">Darling abandons collagen business spinout</a></h3>
-          <p class="signal-summary">The company scrapped a joint venture with Tessenderlo Group after regulatory conditions “made it impossible to execute on terms that made financial sense.”</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="retail_dive"
-          data-sentiment="positive"
-          data-search="nrf: super saturday will set record-breaking numbers a full six days before christmas, shoppers are expected to come out in droves as they look for last-minute gifts and bargains. retail_dive   positive">
-          <div class="signal-head">
-            <span class="sentiment sentiment-positive">Positive</span>
-            <span class="signal-meta">2026-12-17 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/nrf-super-saturday-record-number-shoppers/886166" target="_blank" rel="noopener noreferrer">NRF: Super Saturday will set record-breaking numbers</a></h3>
-          <p class="signal-summary">A full six days before Christmas, shoppers are expected to come out in droves as they look for last-minute gifts and bargains.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="tariffs_trade"
-          data-retailers="amazon,target,walmart"
-          data-source="retail_dive"
-          data-sentiment="risk_alert"
-          data-search="senator calls on retailers to keep tariff refunds out of executive pay packages edward markey of massachusetts sent letters to the leadership at companies with the biggest reimbursements, including amazon, walmart and target. retail_dive tariffs_trade amazon target walmart risk_alert">
-          <div class="signal-head">
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="signal-meta">2026-12-17 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/senator-calls-retailers-keep-tariff-refunds-out-of-executive-pay-packages/886164" target="_blank" rel="noopener noreferrer">Senator calls on retailers to keep tariff refunds out of executive pay packages</a></h3>
-          <p class="signal-summary">Edward Markey of Massachusetts sent letters to the leadership at companies with the biggest reimbursements, including Amazon, Walmart and Target.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Tariffs Trade</span> <span class="tag tag-retailer">Amazon</span> <span class="tag tag-retailer">Target</span> <span class="tag tag-retailer">Walmart</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="retail_dive"
-          data-sentiment="negative"
-          data-search="gap inc. lays off 124 corporate employees the retailer, whose old navy and athleta brands have struggled, is making cuts at its san francisco headquarters, several of them in merchandising. retail_dive   negative">
-          <div class="signal-head">
-            <span class="sentiment sentiment-negative">Negative</span>
-            <span class="signal-meta">2026-12-17 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/gap-layoffs-corporate-emplyoees/886168" target="_blank" rel="noopener noreferrer">Gap Inc. lays off 124 corporate employees</a></h3>
-          <p class="signal-summary">The retailer, whose Old Navy and Athleta brands have struggled, is making cuts at its San Francisco headquarters, several of them in merchandising.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="promo"
-          data-retailers=""
-          data-source="retail_dive"
-          data-sentiment="neutral"
-          data-search="kohl’s makes bid for last-minute holiday shoppers with expanded store hours, discounts and promotional rewards available until the final hours of the holiday season, the retailer is appealing to eleventh-hour shoppers and bargain hunters alike. retail_dive promo  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/kohls-last-minute-holiday-shoppers-deals-extended-hours/886054" target="_blank" rel="noopener noreferrer">Kohl’s makes bid for last-minute holiday shoppers</a></h3>
-          <p class="signal-summary">With expanded store hours, discounts and promotional rewards available until the final hours of the holiday season, the retailer is appealing to eleventh-hour shoppers and bargain hunters alike.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Promo</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="costco"
-          data-source="grocery_dive"
-          data-sentiment="negative"
-          data-search="costco added nearly 80m trips over the past year the club retailer gained more than 4 million new households during the 52-week period that ended nov. 1, raising the pressure on other grocers, according to numerator. grocery_dive  costco negative">
-          <div class="signal-head">
-            <span class="sentiment sentiment-negative">Negative</span>
-            <span class="signal-meta">2026-12-17 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/costco-adding-grocery-trips-2026/886124" target="_blank" rel="noopener noreferrer">Costco added nearly 80M trips over the past year</a></h3>
-          <p class="signal-summary">The club retailer gained more than 4 million new households during the 52-week period that ended Nov. 1, raising the pressure on other grocers, according to Numerator.</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Costco</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="kroger"
-          data-source="grocery_dive"
-          data-sentiment="neutral"
-          data-search="top grocery m&amp;a deals of 2026 deals announced this year include kroger’s plan to acquire giant eagle, giunta’s meat farms&#x27; purchase of king kullen and winn-dixie’s sale of five stores to food lion. grocery_dive  kroger neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/top-merger-acquisition-grocery-2026/885930" target="_blank" rel="noopener noreferrer">Top grocery M&amp;A deals of 2026</a></h3>
-          <p class="signal-summary">Deals announced this year include Kroger’s plan to acquire Giant Eagle, Giunta’s Meat Farms&#x27; purchase of King Kullen and Winn-Dixie’s sale of five stores to Food Lion.</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Kroger</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="walmart"
-          data-source="grocery_dive"
-          data-sentiment="neutral"
-          data-search="walmart completes over 25 rapid store remodels the company&#x27;s quick-turn remodel pilot for neighborhood markets, which features led lighting and expanded aisles, was first announced in march. grocery_dive  walmart neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/walmart-completes-over-25-rapid-store-remodels/886149" target="_blank" rel="noopener noreferrer">Walmart completes over 25 rapid store remodels</a></h3>
-          <p class="signal-summary">The company&#x27;s quick-turn remodel pilot for Neighborhood Markets, which features LED lighting and expanded aisles, was first announced in March.</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Walmart</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="tariffs_trade"
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="risk_alert"
-          data-search="tariffs aren’t going away anytime soon: kpmg trade chief “there’s a lot of revenue being collected from these tariffs that would have to be replaced so i don’t think they’re just going to go away,” kpmg’s andrew siciliano said. supply_chain_dive tariffs_trade  risk_alert">
-          <div class="signal-head">
-            <span class="sentiment sentiment-risk_alert">Risk Alert</span>
-            <span class="signal-meta">2026-12-17 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/tariffs-arent-going-away-anytime-soon-kpmg-trade-chief/877357" target="_blank" rel="noopener noreferrer">Tariffs aren’t going away anytime soon: KPMG trade chief</a></h3>
-          <p class="signal-summary">“There’s a lot of revenue being collected from these tariffs that would have to be replaced so I don’t think they’re just going to go away,” KPMG’s Andrew Siciliano said.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Tariffs Trade</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="neutral"
-          data-search="coca-cola’s simply debuts immune-boosting juices simply immune aims to help position the brand as more “benefit-led,” according to an executive, as consumers increasingly seek out functional beverages. food_dive   neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/simply-coca-cola-immune-support-functional-juice/886147" target="_blank" rel="noopener noreferrer">Coca-Cola’s Simply debuts immune-boosting juices</a></h3>
-          <p class="signal-summary">Simply Immune aims to help position the brand as more “benefit-led,” according to an executive, as consumers increasingly seek out functional beverages.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="neutral"
-          data-search="suja life majority shareholder weighs takeover bid paine schwartz partners is encouraging the board to consider strategic transactions months after the slice soda maker went public. food_dive   neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/suja-life-paine-schwartz-partners-weigh-go-private-deal/886144" target="_blank" rel="noopener noreferrer">Suja Life majority shareholder weighs takeover bid</a></h3>
-          <p class="signal-summary">Paine Schwartz Partners is encouraging the board to consider strategic transactions months after the Slice Soda maker went public.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="supply_chain"
-          data-retailers=""
-          data-source="grocery_dive"
-          data-sentiment="neutral"
-          data-search="hy-vee names 4 new c-suite executives the regional grocer promoted anna stoermer to coo and also appointed a new chief retail officer, chief merchandising officer and chief supply chain officer. grocery_dive supply_chain  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/hy-vee-anna-Stoermer-coo-csuite-appointment-regional-grocer/886064" target="_blank" rel="noopener noreferrer">Hy-Vee names 4 new C-suite executives</a></h3>
-          <p class="signal-summary">The regional grocer promoted Anna Stoermer to COO and also appointed a new chief retail officer, chief merchandising officer and chief supply chain officer.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Supply Chain</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="supply_chain"
-          data-retailers="target"
-          data-source="supply_chain_dive"
-          data-sentiment="neutral"
-          data-search="2026’s top supply chain executive hires companies including target, nordstrom, toyota and hershey welcomed new logistics, procurement and operations leaders to manage their supply chain strategies. supply_chain_dive supply_chain target neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-17 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/2026s-top-supply-chain-executive-hires/886091" target="_blank" rel="noopener noreferrer">2026’s top supply chain executive hires</a></h3>
-          <p class="signal-summary">Companies including Target, Nordstrom, Toyota and Hershey welcomed new logistics, procurement and operations leaders to manage their supply chain strategies.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Supply Chain</span> <span class="tag tag-retailer">Target</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="positive"
-          data-search="kraft heinz accelerates hiring as jell-o maker ramps up innovation goals the food giant will have filled more than 400 positions as it looks to return to “the right level of investment behind the organization,” according to its north american president. food_dive   positive">
-          <div class="signal-head">
-            <span class="sentiment sentiment-positive">Positive</span>
-            <span class="signal-meta">2026-12-17 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/Kraft-heinz-innovation-snacking-workers-hiring-jell-o-frozen/877241" target="_blank" rel="noopener noreferrer">Kraft Heinz accelerates hiring as Jell-O maker ramps up innovation goals</a></h3>
-          <p class="signal-summary">The food giant will have filled more than 400 positions as it looks to return to “the right level of investment behind the organization,” according to its North American president.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="consumer_demand"
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="neutral"
-          data-search="uniuni halts us pickups in thick of peak season the suspension will remain in place until further notice as the parcel carrier works through a volume backlog, per a customer communication. supply_chain_dive consumer_demand  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-16 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/uniuni-halts-us-pickups-in-thick-of-peak-season/886110" target="_blank" rel="noopener noreferrer">UniUni halts US pickups in thick of peak season</a></h3>
-          <p class="signal-summary">The suspension will remain in place until further notice as the parcel carrier works through a volume backlog, per a customer communication.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Consumer Demand</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="positive"
-          data-search="air cargo spot rates spike 32% yoy in november although xeneta reported cooling volumes might signal a weakening market, shippers may be in a stronger negotiating position heading into 2027. supply_chain_dive   positive">
-          <div class="signal-head">
-            <span class="sentiment sentiment-positive">Positive</span>
-            <span class="signal-meta">2026-12-16 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/air-cargo-spot-rates-spike-32-yoy-in-november/885939" target="_blank" rel="noopener noreferrer">Air cargo spot rates spike 32% YoY in November</a></h3>
-          <p class="signal-summary">Although Xeneta reported cooling volumes might signal a weakening market, shippers may be in a stronger negotiating position heading into 2027.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers="amazon"
-          data-source="retail_dive"
-          data-sentiment="neutral"
-          data-search="amazon tests robots in texas that can assist delivery drivers the technology remains in an early development phase, the company cautioned, but added that it could improve safety for delivery associates. retail_dive  amazon neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-16 &middot; Retail Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.retaildive.com/news/amazon-tests-robots-texas-assist-delivery-drivers/877199" target="_blank" rel="noopener noreferrer">Amazon tests robots in Texas that can assist delivery drivers</a></h3>
-          <p class="signal-summary">The technology remains in an early development phase, the company cautioned, but added that it could improve safety for delivery associates.</p>
-          <div class="signal-tags"> <span class="tag tag-retailer">Amazon</span></div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="grocery_dive"
-          data-sentiment="negative"
-          data-search="snap spending set to drop by $10b in 2026 the decline is being driven by benefit cuts to the federal program plus declining enrollment and is impacting the snack, soda and candy categories most, coresight research reported. grocery_dive   negative">
-          <div class="signal-head">
-            <span class="sentiment sentiment-negative">Negative</span>
-            <span class="signal-meta">2026-12-16 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/snap-spending-drop-10B-2026-coresight-research/886024" target="_blank" rel="noopener noreferrer">SNAP spending set to drop by $10B in 2026</a></h3>
-          <p class="signal-summary">The decline is being driven by benefit cuts to the federal program plus declining enrollment and is impacting the snack, soda and candy categories most, Coresight Research reported.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="consumer_demand,supply_chain"
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="neutral"
-          data-search="stellantis reveals plans to periodically idle 11 north america plants in q1 the shutdowns planned for early 2027 come as demand and inventory continue to shift in opposite directions. supply_chain_dive consumer_demand supply_chain  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-16 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/stellantis-reveals-plans-to-periodically-idle-11-north-america-plants-in-q1/886016" target="_blank" rel="noopener noreferrer">Stellantis reveals plans to periodically idle 11 North America plants in Q1</a></h3>
-          <p class="signal-summary">The shutdowns planned for early 2027 come as demand and inventory continue to shift in opposite directions.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Consumer Demand</span> <span class="tag tag-theme">Supply Chain</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="supply_chain"
-          data-retailers=""
-          data-source="supply_chain_dive"
-          data-sentiment="neutral"
-          data-search="fedex’s peak season operations receive a helping hand from robots the carrier is looking to scale its trailer loading and unloading systems after the holiday shipping rush, an executive told supply chain dive. supply_chain_dive supply_chain  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-16 &middot; Supply Chain Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.supplychaindive.com/news/fedexs-peak-season-operations-receive-a-helping-hand-from-robots/885927" target="_blank" rel="noopener noreferrer">FedEx’s peak season operations receive a helping hand from robots</a></h3>
-          <p class="signal-summary">The carrier is looking to scale its trailer loading and unloading systems after the holiday shipping rush, an executive told Supply Chain Dive.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Supply Chain</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="supply_chain"
-          data-retailers=""
-          data-source="grocery_dive"
-          data-sentiment="neutral"
-          data-search="sprouts invests $150m in new distribution center the specialty grocer plans to open its latest facility in south carolina in the second half of 2028. grocery_dive supply_chain  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-16 &middot; Grocery Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.grocerydive.com/news/sprouts-farmers-market-south-carolina-distribution-center/886009" target="_blank" rel="noopener noreferrer">Sprouts invests $150M in new distribution center</a></h3>
-          <p class="signal-summary">The specialty grocer plans to open its latest facility in South Carolina in the second half of 2028.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Supply Chain</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="neutral"
-          data-search="general mills names new cmo as lines between culture, commerce blur ben irby, previously head of snacking, will take on the marketing role after the cheerios maker unveiled a new operating model that seeks to bolster growth. food_dive   neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-16 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/general-mills-names-new-cmo-as-lines-between-culture-commerce-blur/877374" target="_blank" rel="noopener noreferrer">General Mills names new CMO as lines between culture, commerce blur</a></h3>
-          <p class="signal-summary">Ben Irby, previously head of snacking, will take on the marketing role after the Cheerios maker unveiled a new operating model that seeks to bolster growth.</p>
-          <div class="signal-tags"> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes="consumer_demand"
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="neutral"
-          data-search="why pepsico sees power in hydration powders offerings from gatorade zero and propel are seeing sales pop as consumers demand more convenience, portability and functional benefits from their drinks. food_dive consumer_demand  neutral">
-          <div class="signal-head">
-            <span class="sentiment sentiment-neutral">Neutral</span>
-            <span class="signal-meta">2026-12-16 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/pepsico-hydration-powder-propel-gatorade/885944" target="_blank" rel="noopener noreferrer">Why PepsiCo sees power in hydration powders</a></h3>
-          <p class="signal-summary">Offerings from Gatorade Zero and Propel are seeing sales pop as consumers demand more convenience, portability and functional benefits from their drinks.</p>
-          <div class="signal-tags"><span class="tag tag-theme">Consumer Demand</span> </div>
-        </article>
-
-        <article class="signal-card"
-          data-themes=""
-          data-retailers=""
-          data-source="food_dive"
-          data-sentiment="negative"
-          data-search="del monte to cut 3,000 jobs as it consolidates its banana footprint the fresh produce company is closing 11 farms in costa rica, as production expenses far exceed grocery store prices for the fruit. food_dive   negative">
-          <div class="signal-head">
-            <span class="sentiment sentiment-negative">Negative</span>
-            <span class="signal-meta">2026-12-16 &middot; Food Dive &middot; Current 7D</span>
-          </div>
-          <h3><a href="https://www.fooddive.com/news/Del-monte-closures-jobs-input-costs-bananas-costa-rica/886015" target="_blank" rel="noopener noreferrer">Del Monte to cut 3,000 jobs as it consolidates its banana footprint</a></h3>
-          <p class="signal-summary">The fresh produce company is closing 11 farms in Costa Rica, as production expenses far exceed grocery store prices for the fruit.</p>
-          <div class="signal-tags"> </div>
-        </article>
+      <div class="bay">
+        <div class="stack" role="img" aria-label="3 stories: 3 neutral"><i class="f t-neutral" data-id="s29" data-tip="UniUni halts US pickups in thick of peak season" data-sub="Neutral, Supply Chain Dive"></i><i class="f t-neutral" data-id="s33" data-tip="Stellantis reveals plans to periodically idle 11 North America plants in Q1" data-sub="Neutral, Supply Chain Dive"></i><i class="f t-neutral" data-id="s37" data-tip="Why PepsiCo sees power in hydration powders" data-sub="Neutral, Food Dive"></i></div>
+        <button type="button" class="tag" data-k="theme" data-v="consumer_demand" data-n="Consumer demand" aria-pressed="false">
+          <span class="tag-name">Consumer demand</span>
+          <span class="tag-row"><b>3</b><span class="tag-unit">8% of<br>stories</span></span>
+          <span class="tag-was">No prior week yet</span>
+        </button>
       </div>
-    </section>
-
-    <footer>
-      CPG Market Pulse &middot; Self-contained offline-ready report (zero external CDN dependencies) &middot; Public RSS data only
-    </footer>
+      <div class="bay">
+        <div class="stack" role="img" aria-label="3 stories: 3 neutral"><i class="f t-neutral" data-id="s6" data-tip="NYC’s surveillance pricing ban takes effect" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s8" data-tip="Puma slows down, Kourtney Kardashian Barker’s brand inks acquisition deal" data-sub="Neutral, Retail Dive"></i><i class="f t-neutral" data-id="s19" data-tip="Kohl’s makes bid for last-minute holiday shoppers" data-sub="Neutral, Retail Dive"></i></div>
+        <button type="button" class="tag" data-k="theme" data-v="promo" data-n="Promo" aria-pressed="false">
+          <span class="tag-name">Promo</span>
+          <span class="tag-row"><b>3</b><span class="tag-unit">8% of<br>stories</span></span>
+          <span class="tag-was">No prior week yet</span>
+        </button>
+      </div>
+      <div class="bay">
+        <div class="stack" role="img" aria-label="3 stories: 3 risk alert"><i class="f t-risk_alert" data-id="s7" data-tip="Core producer prices rise 4.9%, spurred by tariffs, AI supply shocks" data-sub="Risk alert, Supply Chain Dive">!</i><i class="f t-risk_alert" data-id="s17" data-tip="Senator calls on retailers to keep tariff refunds out of executive pay packages" data-sub="Risk alert, Retail Dive">!</i><i class="f t-risk_alert" data-id="s23" data-tip="Tariffs aren’t going away anytime soon: KPMG trade chief" data-sub="Risk alert, Supply Chain Dive">!</i></div>
+        <button type="button" class="tag" data-k="theme" data-v="tariffs_trade" data-n="Tariffs and trade" aria-pressed="false">
+          <span class="tag-name">Tariffs and trade</span>
+          <span class="tag-row"><b>3</b><span class="tag-unit">8% of<br>stories</span></span>
+          <span class="tag-was">No prior week yet</span>
+        </button>
+      </div>
+      <div class="bay">
+        <div class="stack" role="img" aria-label="2 stories: 1 risk alert, 1 neutral"><i class="f t-risk_alert" data-id="s7" data-tip="Core producer prices rise 4.9%, spurred by tariffs, AI supply shocks" data-sub="Risk alert, Supply Chain Dive">!</i><i class="f t-neutral" data-id="s6" data-tip="NYC’s surveillance pricing ban takes effect" data-sub="Neutral, Grocery Dive"></i></div>
+        <button type="button" class="tag" data-k="theme" data-v="pricing" data-n="Pricing" aria-pressed="false">
+          <span class="tag-name">Pricing</span>
+          <span class="tag-row"><b>2</b><span class="tag-unit">5% of<br>stories</span></span>
+          <span class="tag-was">No prior week yet</span>
+        </button>
+      </div>
+      <div class="bay">
+        <p class="gap">No stories<br>this week</p>
+        <button type="button" class="tag" data-k="theme" data-v="private_label" data-n="Private label" aria-pressed="false">
+          <span class="tag-name">Private label</span>
+          <span class="tag-row"><b>0</b><span class="tag-unit">0% of<br>stories</span></span>
+          <span class="tag-was">No prior week yet</span>
+        </button>
+      </div>
+      <div class="bay back">
+        <div class="stack" role="img" aria-label="24 stories: 1 risk alert, 6 negative, 4 positive, 13 neutral"><i class="f t-risk_alert" data-id="s3" data-tip="Kroger touts store investments, job creation as it faces blowback over layoffs" data-sub="Risk alert, Grocery Dive">!</i><i class="f t-negative" data-id="s0" data-tip="Beyond Meat ousts CEO and cuts 7% of workforce" data-sub="Negative, Food Dive">−</i><i class="f t-negative" data-id="s4" data-tip="Nike’s turnaround may be running into more trouble" data-sub="Negative, Retail Dive">−</i><i class="f t-negative" data-id="s18" data-tip="Gap Inc. lays off 124 corporate employees" data-sub="Negative, Retail Dive">−</i><i class="f t-negative" data-id="s20" data-tip="Costco added nearly 80M trips over the past year" data-sub="Negative, Grocery Dive">−</i><i class="f t-negative" data-id="s32" data-tip="SNAP spending set to drop by $10B in 2026" data-sub="Negative, Grocery Dive">−</i><i class="f t-negative" data-id="s38" data-tip="Del Monte to cut 3,000 jobs as it consolidates its banana footprint" data-sub="Negative, Food Dive">−</i><i class="f t-positive" data-id="s9" data-tip="Leftovers: General Mills goes big with Shaq | International Delight gets real" data-sub="Positive, Food Dive">+</i><i class="f t-positive" data-id="s16" data-tip="NRF: Super Saturday will set record-breaking numbers" data-sub="Positive, Retail Dive">+</i><i class="f t-positive" data-id="s28" data-tip="Kraft Heinz accelerates hiring as Jell-O maker ramps up innovation goals" data-sub="Positive, Food Dive">+</i><i class="f t-positive" data-id="s30" data-tip="Air cargo spot rates spike 32% YoY in November" data-sub="Positive, Supply Chain Dive">+</i><i class="f t-neutral" data-id="s1" data-tip="Where are the holiday mall shoppers?" data-sub="Neutral, Retail Dive"></i><i class="f t-neutral" data-id="s5" data-tip="The Friday Checkout: Kroger’s reinvention plan has hit turbulence" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s10" data-tip="Grocery store sales trends reveal changing tides in packaging" data-sub="Neutral, Food Dive"></i><i class="f t-neutral" data-id="s11" data-tip="Grocers focus on meal deals for winter holidays" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s13" data-tip="New York City passes bill tightening oversight on Amazon delivery model" data-sub="Neutral, Retail Dive"></i><i class="f t-neutral" data-id="s14" data-tip="Adidas appoints CIO to executive board" data-sub="Neutral, Retail Dive"></i><i class="f t-neutral" data-id="s15" data-tip="Darling abandons collagen business spinout" data-sub="Neutral, Food Dive"></i><i class="f t-neutral" data-id="s21" data-tip="Top grocery M&amp;A deals of 2026" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s22" data-tip="Walmart completes over 25 rapid store remodels" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s24" data-tip="Coca-Cola’s Simply debuts immune-boosting juices" data-sub="Neutral, Food Dive"></i><i class="f t-neutral" data-id="s25" data-tip="Suja Life majority shareholder weighs takeover bid" data-sub="Neutral, Food Dive"></i><i class="f t-neutral" data-id="s31" data-tip="Amazon tests robots in Texas that can assist delivery drivers" data-sub="Neutral, Retail Dive"></i><i class="f t-neutral" data-id="s36" data-tip="General Mills names new CMO as lines between culture, commerce blur" data-sub="Neutral, Food Dive"></i></div>
+        <button type="button" class="tag" data-k="theme" data-v="none" data-n="No theme" aria-pressed="false">
+          <span class="tag-name">No theme</span>
+          <span class="tag-row"><b>24</b><span class="tag-unit">62% of<br>stories</span></span>
+          <span class="tag-was">Matched no theme</span>
+        </button>
+      </div>
+      </div>
+      <p class="note">Each block is one story from the last 7 days. Select a block to read it, or a price tag to filter the page. A story that covers two themes sits on both shelves, so shelf counts can add up to more than the total.</p>
+      </section>
+      <div class="two">
+        <section>
+          <h2>Three to watch</h2>
+          <ol class="watch">
+          <li><i class="f t-risk_alert" aria-hidden="true">!</i><div>
+            <h3><a href="https://www.retaildive.com/news/senator-calls-retailers-keep-tariff-refunds-out-of-executive-pay-packages/886164" target="_blank" rel="noopener noreferrer">Senator calls on retailers to keep tariff refunds out of executive pay packages</a></h3>
+            <p>Edward Markey of Massachusetts sent letters to the leadership at companies with the biggest reimbursements, including Amazon, Walmart and Target.</p>
+            <p class="why">Risk alert, names Amazon, Target and Walmart, covers tariffs and trade. Retail Dive, Dec 17.</p>
+          </div></li>
+          <li><i class="f t-risk_alert" aria-hidden="true">!</i><div>
+            <h3><a href="https://www.supplychaindive.com/news/core-producer-prices-rise-49-spurred-by-tariffs-ai-supply-shocks/886023" target="_blank" rel="noopener noreferrer">Core producer prices rise 4.9%, spurred by tariffs, AI supply shocks</a></h3>
+            <p>“Inflation is persistently too high, and its risks are tilted to the upside,” John Williams, president of the Federal Reserve Bank of New York, said in a speech.</p>
+            <p class="why">Risk alert, covers pricing and tariffs and trade. Supply Chain Dive, Dec 18.</p>
+          </div></li>
+          <li><i class="f t-risk_alert" aria-hidden="true">!</i><div>
+            <h3><a href="https://www.grocerydive.com/news/kroger-store-investments-employment-growth-grocery-supermarkets/886275" target="_blank" rel="noopener noreferrer">Kroger touts store investments, job creation as it faces blowback over layoffs</a></h3>
+            <p>The grocer said it expects capital spending on store-related projects to total $2 billion in 2026 and that it created about 6,800 new jobs this year.</p>
+            <p class="why">Risk alert, names Kroger. Grocery Dive, Dec 18.</p>
+          </div></li>
+          </ol>
+          <p class="note">Ranked by recency, tone, themes and retailers named. 3 of 3 links match a stored story.</p>
+        </section>
+        <section>
+          <h2>Retailers in the news</h2>
+          <ul class="rets">
+          <li><button type="button" class="ret" data-k="retailer" data-v="Amazon" data-n="Amazon" aria-pressed="false">
+            <span>Amazon</span><div class="stack" role="img" aria-label="3 stories: 1 risk alert, 2 neutral"><i class="f t-risk_alert" data-id="s17" data-tip="Senator calls on retailers to keep tariff refunds out of executive pay packages" data-sub="Risk alert, Retail Dive">!</i><i class="f t-neutral" data-id="s13" data-tip="New York City passes bill tightening oversight on Amazon delivery model" data-sub="Neutral, Retail Dive"></i><i class="f t-neutral" data-id="s31" data-tip="Amazon tests robots in Texas that can assist delivery drivers" data-sub="Neutral, Retail Dive"></i></div><b>3</b></button></li>
+          <li><button type="button" class="ret" data-k="retailer" data-v="Kroger" data-n="Kroger" aria-pressed="false">
+            <span>Kroger</span><div class="stack" role="img" aria-label="3 stories: 1 risk alert, 2 neutral"><i class="f t-risk_alert" data-id="s3" data-tip="Kroger touts store investments, job creation as it faces blowback over layoffs" data-sub="Risk alert, Grocery Dive">!</i><i class="f t-neutral" data-id="s5" data-tip="The Friday Checkout: Kroger’s reinvention plan has hit turbulence" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s21" data-tip="Top grocery M&amp;A deals of 2026" data-sub="Neutral, Grocery Dive"></i></div><b>3</b></button></li>
+          <li><button type="button" class="ret" data-k="retailer" data-v="Walmart" data-n="Walmart" aria-pressed="false">
+            <span>Walmart</span><div class="stack" role="img" aria-label="3 stories: 1 risk alert, 2 neutral"><i class="f t-risk_alert" data-id="s17" data-tip="Senator calls on retailers to keep tariff refunds out of executive pay packages" data-sub="Risk alert, Retail Dive">!</i><i class="f t-neutral" data-id="s11" data-tip="Grocers focus on meal deals for winter holidays" data-sub="Neutral, Grocery Dive"></i><i class="f t-neutral" data-id="s22" data-tip="Walmart completes over 25 rapid store remodels" data-sub="Neutral, Grocery Dive"></i></div><b>3</b></button></li>
+          <li><button type="button" class="ret" data-k="retailer" data-v="Target" data-n="Target" aria-pressed="false">
+            <span>Target</span><div class="stack" role="img" aria-label="2 stories: 1 risk alert, 1 neutral"><i class="f t-risk_alert" data-id="s17" data-tip="Senator calls on retailers to keep tariff refunds out of executive pay packages" data-sub="Risk alert, Retail Dive">!</i><i class="f t-neutral" data-id="s27" data-tip="2026’s top supply chain executive hires" data-sub="Neutral, Supply Chain Dive"></i></div><b>2</b></button></li>
+          <li><button type="button" class="ret" data-k="retailer" data-v="Costco" data-n="Costco" aria-pressed="false">
+            <span>Costco</span><div class="stack" role="img" aria-label="1 story: 1 negative"><i class="f t-negative" data-id="s20" data-tip="Costco added nearly 80M trips over the past year" data-sub="Negative, Grocery Dive">−</i></div><b>1</b></button></li>
+          </ul>
+          <p class="note">Tracked but not named this week: Aldi and Dollar General.</p>
+        </section>
+      </div>
+      <section id="list">
+        <div class="tools">
+          <h2>All stories</h2>
+          <input type="search" id="signal-search" placeholder="Search stories" aria-label="Search stories">
+          <select id="source" aria-label="Source"><option value="">Every source</option><option value="food_dive">Food Dive</option><option value="grocery_dive">Grocery Dive</option><option value="retail_dive">Retail Dive</option><option value="supply_chain_dive">Supply Chain Dive</option></select>
+        </div>
+        <p id="status"><span id="count" aria-live="polite"></span><button type="button" id="clear" hidden>Clear filters</button></p>
+        <section class="day"><h3>Friday, December 18</h3><ul>
+          <li class="story" id="s0" tabindex="-1" data-theme="none" data-retailer="" data-tone="negative" data-source="food_dive" data-q="beyond meat ousts ceo and cuts 7% of workforce the plant-based company&#x27;s board said new leadership is needed as financial performance has &quot;not met expectations.&quot; food dive negative">
+            <span class="tone"><i class="f t-negative" aria-hidden="true">−</i>Negative</span>
+            <div><h4><a href="https://www.fooddive.com/news/beyond-meat-ceo-founder-exit-corporate-layoffs/886358" target="_blank" rel="noopener noreferrer">Beyond Meat ousts CEO and cuts 7% of workforce</a></h4><p>The plant-based company&#x27;s board said new leadership is needed as financial performance has &quot;not met expectations.&quot;</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+          <li class="story" id="s1" tabindex="-1" data-theme="none" data-retailer="" data-tone="neutral" data-source="retail_dive" data-q="where are the holiday mall shoppers? there’s one less saturday in the season this year and black friday provided a boost, but footfall began to slow down even earlier for many mall stores. retail dive neutral">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.retaildive.com/news/where-are-the-holiday-mall-shoppers/886284" target="_blank" rel="noopener noreferrer">Where are the holiday mall shoppers?</a></h4><p>There’s one less Saturday in the season this year and Black Friday provided a boost, but footfall began to slow down even earlier for many mall stores.</p></div>
+            <span class="meta">Retail Dive</span>
+          </li>
+          <li class="story" id="s2" tabindex="-1" data-theme="supply_chain" data-retailer="" data-tone="neutral" data-source="supply_chain_dive" data-q="mary kay taps r&amp;d vet to serve as chief supply chain officer deanna fell will now lead manufacturing, procurement, engineering, planning, transportation, distribution and logistics for the beauty company. supply chain dive neutral supply chain">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/mary-kay-taps-rd-vet-to-serve-as-chief-supply-chain-officer/886192" target="_blank" rel="noopener noreferrer">Mary Kay taps R&amp;D vet to serve as chief supply chain officer</a></h4><p>Deanna Fell will now lead manufacturing, procurement, engineering, planning, transportation, distribution and logistics for the beauty company.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Supply chain</b></span>
+          </li>
+          <li class="story" id="s3" tabindex="-1" data-theme="none" data-retailer="Kroger" data-tone="risk_alert" data-source="grocery_dive" data-q="kroger touts store investments, job creation as it faces blowback over layoffs the grocer said it expects capital spending on store-related projects to total $2 billion in 2026 and that it created about 6,800 new jobs this year. grocery dive risk alert kroger">
+            <span class="tone"><i class="f t-risk_alert" aria-hidden="true">!</i>Risk alert</span>
+            <div><h4><a href="https://www.grocerydive.com/news/kroger-store-investments-employment-growth-grocery-supermarkets/886275" target="_blank" rel="noopener noreferrer">Kroger touts store investments, job creation as it faces blowback over layoffs</a></h4><p>The grocer said it expects capital spending on store-related projects to total $2 billion in 2026 and that it created about 6,800 new jobs this year.</p></div>
+            <span class="meta">Grocery Dive<br><b>Kroger</b></span>
+          </li>
+          <li class="story" id="s4" tabindex="-1" data-theme="none" data-retailer="" data-tone="negative" data-source="retail_dive" data-q="nike’s turnaround may be running into more trouble in the activewear giant’s q2, problem areas continued to struggle and even its performance business — previously a bright spot — fell flat. retail dive negative">
+            <span class="tone"><i class="f t-negative" aria-hidden="true">−</i>Negative</span>
+            <div><h4><a href="https://www.retaildive.com/news/nike-turnaround-running-into-trouble-q2-earnings-sales-declines/886265" target="_blank" rel="noopener noreferrer">Nike’s turnaround may be running into more trouble</a></h4><p>In the activewear giant’s Q2, problem areas continued to struggle and even its performance business — previously a bright spot — fell flat.</p></div>
+            <span class="meta">Retail Dive</span>
+          </li>
+          <li class="story" id="s5" tabindex="-1" data-theme="none" data-retailer="Kroger" data-tone="neutral" data-source="grocery_dive" data-q="the friday checkout: kroger’s reinvention plan has hit turbulence the grocer is trying to refocus attention on its efforts to support store workers and local communities. will that strategy work? grocery dive neutral kroger">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.grocerydive.com/news/the-friday-checkout-krogers-reinvention-plan-has-hit-turbulence/886264" target="_blank" rel="noopener noreferrer">The Friday Checkout: Kroger’s reinvention plan has hit turbulence</a></h4><p>The grocer is trying to refocus attention on its efforts to support store workers and local communities. Will that strategy work?</p></div>
+            <span class="meta">Grocery Dive<br><b>Kroger</b></span>
+          </li>
+          <li class="story" id="s6" tabindex="-1" data-theme="pricing|promo" data-retailer="" data-tone="neutral" data-source="grocery_dive" data-q="nyc’s surveillance pricing ban takes effect the law allows the city to investigate suspected violators and issue fines, though it carves out exceptions for real discounts, loyalty programs and more. grocery dive neutral pricing promo">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.grocerydive.com/news/nycs-surveillance-pricing-ban-takes-effect/886299" target="_blank" rel="noopener noreferrer">NYC’s surveillance pricing ban takes effect</a></h4><p>The law allows the city to investigate suspected violators and issue fines, though it carves out exceptions for real discounts, loyalty programs and more.</p></div>
+            <span class="meta">Grocery Dive<br><b>Pricing, Promo</b></span>
+          </li>
+          <li class="story" id="s7" tabindex="-1" data-theme="pricing|tariffs_trade" data-retailer="" data-tone="risk_alert" data-source="supply_chain_dive" data-q="core producer prices rise 4.9%, spurred by tariffs, ai supply shocks “inflation is persistently too high, and its risks are tilted to the upside,” john williams, president of the federal reserve bank of new york, said in a speech. supply chain dive risk alert pricing tariffs and trade">
+            <span class="tone"><i class="f t-risk_alert" aria-hidden="true">!</i>Risk alert</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/core-producer-prices-rise-49-spurred-by-tariffs-ai-supply-shocks/886023" target="_blank" rel="noopener noreferrer">Core producer prices rise 4.9%, spurred by tariffs, AI supply shocks</a></h4><p>“Inflation is persistently too high, and its risks are tilted to the upside,” John Williams, president of the Federal Reserve Bank of New York, said in a speech.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Pricing, Tariffs and trade</b></span>
+          </li>
+          <li class="story" id="s8" tabindex="-1" data-theme="promo|supply_chain" data-retailer="" data-tone="neutral" data-source="retail_dive" data-q="puma slows down, kourtney kardashian barker’s brand inks acquisition deal a licensing partner with the athletics company failed to pay its fees, while the quality group aims to expand lemme’s distribution and product lineup. retail dive neutral promo supply chain">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.retaildive.com/news/puma-slows-down-kourtney-kardashian-barkers-brand-inks-acquisition-deal/886255" target="_blank" rel="noopener noreferrer">Puma slows down, Kourtney Kardashian Barker’s brand inks acquisition deal</a></h4><p>A licensing partner with the athletics company failed to pay its fees, while The Quality Group aims to expand Lemme’s distribution and product lineup.</p></div>
+            <span class="meta">Retail Dive<br><b>Promo, Supply chain</b></span>
+          </li>
+          <li class="story" id="s9" tabindex="-1" data-theme="none" data-retailer="" data-tone="positive" data-source="food_dive" data-q="leftovers: general mills goes big with shaq | international delight gets real the food giant is collaborating with the basketball star on products spanning cereal and snacks, while mars-owned trü frü launches a new indulgence line. food dive positive">
+            <span class="tone"><i class="f t-positive" aria-hidden="true">+</i>Positive</span>
+            <div><h4><a href="https://www.fooddive.com/news/leftovers-shaquille-oneal-general-mills-real-international-delight-danone-tru-fru-cherry-truffles/886287" target="_blank" rel="noopener noreferrer">Leftovers: General Mills goes big with Shaq | International Delight gets real</a></h4><p>The food giant is collaborating with the basketball star on products spanning cereal and snacks, while Mars-owned Trü Frü launches a new indulgence line.</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+          <li class="story" id="s10" tabindex="-1" data-theme="none" data-retailer="" data-tone="neutral" data-source="food_dive" data-q="grocery store sales trends reveal changing tides in packaging mckinsey says packaging suppliers may need “bolder portfolio choices” to capture growing segments. food dive neutral">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.fooddive.com/news/grocery-store-sales-trends-reveal-changing-tides-in-packaging/877280" target="_blank" rel="noopener noreferrer">Grocery store sales trends reveal changing tides in packaging</a></h4><p>McKinsey says packaging suppliers may need “bolder portfolio choices” to capture growing segments.</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+          <li class="story" id="s11" tabindex="-1" data-theme="none" data-retailer="Walmart" data-tone="neutral" data-source="grocery_dive" data-q="grocers focus on meal deals for winter holidays several supermarket chains, including wegmans and walmart, are offering bundles with ham as the centerpiece. grocery dive neutral walmart">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.grocerydive.com/news/grocers-ham-meal-deals-winter-holidays-walmart-wegmans/886242" target="_blank" rel="noopener noreferrer">Grocers focus on meal deals for winter holidays</a></h4><p>Several supermarket chains, including Wegmans and Walmart, are offering bundles with ham as the centerpiece.</p></div>
+            <span class="meta">Grocery Dive<br><b>Walmart</b></span>
+          </li>
+          <li class="story" id="s12" tabindex="-1" data-theme="supply_chain" data-retailer="" data-tone="risk_alert" data-source="supply_chain_dive" data-q="campbell’s freight costs pushed higher by truck driver shortage the food maker’s transportation costs exceeded the double-digit increase expected in the first quarter, evp and cfo todd cunfer said. supply chain dive risk alert supply chain">
+            <span class="tone"><i class="f t-risk_alert" aria-hidden="true">!</i>Risk alert</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/campbells-freight-costs-pushed-higher-by-truck-driver-shortage/886112" target="_blank" rel="noopener noreferrer">Campbell’s freight costs pushed higher by truck driver shortage</a></h4><p>The food maker’s transportation costs exceeded the double-digit increase expected in the first quarter, EVP and CFO Todd Cunfer said.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Supply chain</b></span>
+          </li>
+        </ul></section>
+        <section class="day"><h3>Thursday, December 17</h3><ul>
+          <li class="story" id="s13" tabindex="-1" data-theme="none" data-retailer="Amazon" data-tone="neutral" data-source="retail_dive" data-q="new york city passes bill tightening oversight on amazon delivery model amazon has threatened to move last-mile operations out of the city if the delivery protection act passed. now, the bill is a step away from becoming law. retail dive neutral amazon">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.retaildive.com/news/new-york-city-passes-bill-tightening-oversight-on-amazon-delivery-model/886254" target="_blank" rel="noopener noreferrer">New York City passes bill tightening oversight on Amazon delivery model</a></h4><p>Amazon has threatened to move last-mile operations out of the city if the Delivery Protection Act passed. Now, the bill is a step away from becoming law.</p></div>
+            <span class="meta">Retail Dive<br><b>Amazon</b></span>
+          </li>
+          <li class="story" id="s14" tabindex="-1" data-theme="none" data-retailer="" data-tone="neutral" data-source="retail_dive" data-q="adidas appoints cio to executive board dan barnicle has been selected for a term of three years as the company integrates tech more into its business. retail dive neutral">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.retaildive.com/news/adidas-appoints-cio-executive-board/885908" target="_blank" rel="noopener noreferrer">Adidas appoints CIO to executive board</a></h4><p>Dan Barnicle has been selected for a term of three years as the company integrates tech more into its business.</p></div>
+            <span class="meta">Retail Dive</span>
+          </li>
+          <li class="story" id="s15" tabindex="-1" data-theme="none" data-retailer="" data-tone="neutral" data-source="food_dive" data-q="darling abandons collagen business spinout the company scrapped a joint venture with tessenderlo group after regulatory conditions “made it impossible to execute on terms that made financial sense.” food dive neutral">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.fooddive.com/news/Darling-ends-tessenderlo-collagen-spinout-ingredients/886187" target="_blank" rel="noopener noreferrer">Darling abandons collagen business spinout</a></h4><p>The company scrapped a joint venture with Tessenderlo Group after regulatory conditions “made it impossible to execute on terms that made financial sense.”</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+          <li class="story" id="s16" tabindex="-1" data-theme="none" data-retailer="" data-tone="positive" data-source="retail_dive" data-q="nrf: super saturday will set record-breaking numbers a full six days before christmas, shoppers are expected to come out in droves as they look for last-minute gifts and bargains. retail dive positive">
+            <span class="tone"><i class="f t-positive" aria-hidden="true">+</i>Positive</span>
+            <div><h4><a href="https://www.retaildive.com/news/nrf-super-saturday-record-number-shoppers/886166" target="_blank" rel="noopener noreferrer">NRF: Super Saturday will set record-breaking numbers</a></h4><p>A full six days before Christmas, shoppers are expected to come out in droves as they look for last-minute gifts and bargains.</p></div>
+            <span class="meta">Retail Dive</span>
+          </li>
+          <li class="story" id="s17" tabindex="-1" data-theme="tariffs_trade" data-retailer="Amazon|Target|Walmart" data-tone="risk_alert" data-source="retail_dive" data-q="senator calls on retailers to keep tariff refunds out of executive pay packages edward markey of massachusetts sent letters to the leadership at companies with the biggest reimbursements, including amazon, walmart and target. retail dive risk alert tariffs and trade amazon target walmart">
+            <span class="tone"><i class="f t-risk_alert" aria-hidden="true">!</i>Risk alert</span>
+            <div><h4><a href="https://www.retaildive.com/news/senator-calls-retailers-keep-tariff-refunds-out-of-executive-pay-packages/886164" target="_blank" rel="noopener noreferrer">Senator calls on retailers to keep tariff refunds out of executive pay packages</a></h4><p>Edward Markey of Massachusetts sent letters to the leadership at companies with the biggest reimbursements, including Amazon, Walmart and Target.</p></div>
+            <span class="meta">Retail Dive<br><b>Tariffs and trade, Amazon, Target, Walmart</b></span>
+          </li>
+          <li class="story" id="s18" tabindex="-1" data-theme="none" data-retailer="" data-tone="negative" data-source="retail_dive" data-q="gap inc. lays off 124 corporate employees the retailer, whose old navy and athleta brands have struggled, is making cuts at its san francisco headquarters, several of them in merchandising. retail dive negative">
+            <span class="tone"><i class="f t-negative" aria-hidden="true">−</i>Negative</span>
+            <div><h4><a href="https://www.retaildive.com/news/gap-layoffs-corporate-emplyoees/886168" target="_blank" rel="noopener noreferrer">Gap Inc. lays off 124 corporate employees</a></h4><p>The retailer, whose Old Navy and Athleta brands have struggled, is making cuts at its San Francisco headquarters, several of them in merchandising.</p></div>
+            <span class="meta">Retail Dive</span>
+          </li>
+          <li class="story" id="s19" tabindex="-1" data-theme="promo" data-retailer="" data-tone="neutral" data-source="retail_dive" data-q="kohl’s makes bid for last-minute holiday shoppers with expanded store hours, discounts and promotional rewards available until the final hours of the holiday season, the retailer is appealing to eleventh-hour shoppers and bargain hunters alike. retail dive neutral promo">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.retaildive.com/news/kohls-last-minute-holiday-shoppers-deals-extended-hours/886054" target="_blank" rel="noopener noreferrer">Kohl’s makes bid for last-minute holiday shoppers</a></h4><p>With expanded store hours, discounts and promotional rewards available until the final hours of the holiday season, the retailer is appealing to eleventh-hour shoppers and bargain hunters alike.</p></div>
+            <span class="meta">Retail Dive<br><b>Promo</b></span>
+          </li>
+          <li class="story" id="s20" tabindex="-1" data-theme="none" data-retailer="Costco" data-tone="negative" data-source="grocery_dive" data-q="costco added nearly 80m trips over the past year the club retailer gained more than 4 million new households during the 52-week period that ended nov. 1, raising the pressure on other grocers, according to numerator. grocery dive negative costco">
+            <span class="tone"><i class="f t-negative" aria-hidden="true">−</i>Negative</span>
+            <div><h4><a href="https://www.grocerydive.com/news/costco-adding-grocery-trips-2026/886124" target="_blank" rel="noopener noreferrer">Costco added nearly 80M trips over the past year</a></h4><p>The club retailer gained more than 4 million new households during the 52-week period that ended Nov. 1, raising the pressure on other grocers, according to Numerator.</p></div>
+            <span class="meta">Grocery Dive<br><b>Costco</b></span>
+          </li>
+          <li class="story" id="s21" tabindex="-1" data-theme="none" data-retailer="Kroger" data-tone="neutral" data-source="grocery_dive" data-q="top grocery m&amp;a deals of 2026 deals announced this year include kroger’s plan to acquire giant eagle, giunta’s meat farms&#x27; purchase of king kullen and winn-dixie’s sale of five stores to food lion. grocery dive neutral kroger">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.grocerydive.com/news/top-merger-acquisition-grocery-2026/885930" target="_blank" rel="noopener noreferrer">Top grocery M&amp;A deals of 2026</a></h4><p>Deals announced this year include Kroger’s plan to acquire Giant Eagle, Giunta’s Meat Farms&#x27; purchase of King Kullen and Winn-Dixie’s sale of five stores to Food Lion.</p></div>
+            <span class="meta">Grocery Dive<br><b>Kroger</b></span>
+          </li>
+          <li class="story" id="s22" tabindex="-1" data-theme="none" data-retailer="Walmart" data-tone="neutral" data-source="grocery_dive" data-q="walmart completes over 25 rapid store remodels the company&#x27;s quick-turn remodel pilot for neighborhood markets, which features led lighting and expanded aisles, was first announced in march. grocery dive neutral walmart">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.grocerydive.com/news/walmart-completes-over-25-rapid-store-remodels/886149" target="_blank" rel="noopener noreferrer">Walmart completes over 25 rapid store remodels</a></h4><p>The company&#x27;s quick-turn remodel pilot for Neighborhood Markets, which features LED lighting and expanded aisles, was first announced in March.</p></div>
+            <span class="meta">Grocery Dive<br><b>Walmart</b></span>
+          </li>
+          <li class="story" id="s23" tabindex="-1" data-theme="tariffs_trade" data-retailer="" data-tone="risk_alert" data-source="supply_chain_dive" data-q="tariffs aren’t going away anytime soon: kpmg trade chief “there’s a lot of revenue being collected from these tariffs that would have to be replaced so i don’t think they’re just going to go away,” kpmg’s andrew siciliano said. supply chain dive risk alert tariffs and trade">
+            <span class="tone"><i class="f t-risk_alert" aria-hidden="true">!</i>Risk alert</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/tariffs-arent-going-away-anytime-soon-kpmg-trade-chief/877357" target="_blank" rel="noopener noreferrer">Tariffs aren’t going away anytime soon: KPMG trade chief</a></h4><p>“There’s a lot of revenue being collected from these tariffs that would have to be replaced so I don’t think they’re just going to go away,” KPMG’s Andrew Siciliano said.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Tariffs and trade</b></span>
+          </li>
+          <li class="story" id="s24" tabindex="-1" data-theme="none" data-retailer="" data-tone="neutral" data-source="food_dive" data-q="coca-cola’s simply debuts immune-boosting juices simply immune aims to help position the brand as more “benefit-led,” according to an executive, as consumers increasingly seek out functional beverages. food dive neutral">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.fooddive.com/news/simply-coca-cola-immune-support-functional-juice/886147" target="_blank" rel="noopener noreferrer">Coca-Cola’s Simply debuts immune-boosting juices</a></h4><p>Simply Immune aims to help position the brand as more “benefit-led,” according to an executive, as consumers increasingly seek out functional beverages.</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+          <li class="story" id="s25" tabindex="-1" data-theme="none" data-retailer="" data-tone="neutral" data-source="food_dive" data-q="suja life majority shareholder weighs takeover bid paine schwartz partners is encouraging the board to consider strategic transactions months after the slice soda maker went public. food dive neutral">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.fooddive.com/news/suja-life-paine-schwartz-partners-weigh-go-private-deal/886144" target="_blank" rel="noopener noreferrer">Suja Life majority shareholder weighs takeover bid</a></h4><p>Paine Schwartz Partners is encouraging the board to consider strategic transactions months after the Slice Soda maker went public.</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+          <li class="story" id="s26" tabindex="-1" data-theme="supply_chain" data-retailer="" data-tone="neutral" data-source="grocery_dive" data-q="hy-vee names 4 new c-suite executives the regional grocer promoted anna stoermer to coo and also appointed a new chief retail officer, chief merchandising officer and chief supply chain officer. grocery dive neutral supply chain">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.grocerydive.com/news/hy-vee-anna-Stoermer-coo-csuite-appointment-regional-grocer/886064" target="_blank" rel="noopener noreferrer">Hy-Vee names 4 new C-suite executives</a></h4><p>The regional grocer promoted Anna Stoermer to COO and also appointed a new chief retail officer, chief merchandising officer and chief supply chain officer.</p></div>
+            <span class="meta">Grocery Dive<br><b>Supply chain</b></span>
+          </li>
+          <li class="story" id="s27" tabindex="-1" data-theme="supply_chain" data-retailer="Target" data-tone="neutral" data-source="supply_chain_dive" data-q="2026’s top supply chain executive hires companies including target, nordstrom, toyota and hershey welcomed new logistics, procurement and operations leaders to manage their supply chain strategies. supply chain dive neutral supply chain target">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/2026s-top-supply-chain-executive-hires/886091" target="_blank" rel="noopener noreferrer">2026’s top supply chain executive hires</a></h4><p>Companies including Target, Nordstrom, Toyota and Hershey welcomed new logistics, procurement and operations leaders to manage their supply chain strategies.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Supply chain, Target</b></span>
+          </li>
+          <li class="story" id="s28" tabindex="-1" data-theme="none" data-retailer="" data-tone="positive" data-source="food_dive" data-q="kraft heinz accelerates hiring as jell-o maker ramps up innovation goals the food giant will have filled more than 400 positions as it looks to return to “the right level of investment behind the organization,” according to its north american president. food dive positive">
+            <span class="tone"><i class="f t-positive" aria-hidden="true">+</i>Positive</span>
+            <div><h4><a href="https://www.fooddive.com/news/Kraft-heinz-innovation-snacking-workers-hiring-jell-o-frozen/877241" target="_blank" rel="noopener noreferrer">Kraft Heinz accelerates hiring as Jell-O maker ramps up innovation goals</a></h4><p>The food giant will have filled more than 400 positions as it looks to return to “the right level of investment behind the organization,” according to its North American president.</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+        </ul></section>
+        <section class="day"><h3>Wednesday, December 16</h3><ul>
+          <li class="story" id="s29" tabindex="-1" data-theme="consumer_demand" data-retailer="" data-tone="neutral" data-source="supply_chain_dive" data-q="uniuni halts us pickups in thick of peak season the suspension will remain in place until further notice as the parcel carrier works through a volume backlog, per a customer communication. supply chain dive neutral consumer demand">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/uniuni-halts-us-pickups-in-thick-of-peak-season/886110" target="_blank" rel="noopener noreferrer">UniUni halts US pickups in thick of peak season</a></h4><p>The suspension will remain in place until further notice as the parcel carrier works through a volume backlog, per a customer communication.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Consumer demand</b></span>
+          </li>
+          <li class="story" id="s30" tabindex="-1" data-theme="none" data-retailer="" data-tone="positive" data-source="supply_chain_dive" data-q="air cargo spot rates spike 32% yoy in november although xeneta reported cooling volumes might signal a weakening market, shippers may be in a stronger negotiating position heading into 2027. supply chain dive positive">
+            <span class="tone"><i class="f t-positive" aria-hidden="true">+</i>Positive</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/air-cargo-spot-rates-spike-32-yoy-in-november/885939" target="_blank" rel="noopener noreferrer">Air cargo spot rates spike 32% YoY in November</a></h4><p>Although Xeneta reported cooling volumes might signal a weakening market, shippers may be in a stronger negotiating position heading into 2027.</p></div>
+            <span class="meta">Supply Chain Dive</span>
+          </li>
+          <li class="story" id="s31" tabindex="-1" data-theme="none" data-retailer="Amazon" data-tone="neutral" data-source="retail_dive" data-q="amazon tests robots in texas that can assist delivery drivers the technology remains in an early development phase, the company cautioned, but added that it could improve safety for delivery associates. retail dive neutral amazon">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.retaildive.com/news/amazon-tests-robots-texas-assist-delivery-drivers/877199" target="_blank" rel="noopener noreferrer">Amazon tests robots in Texas that can assist delivery drivers</a></h4><p>The technology remains in an early development phase, the company cautioned, but added that it could improve safety for delivery associates.</p></div>
+            <span class="meta">Retail Dive<br><b>Amazon</b></span>
+          </li>
+          <li class="story" id="s32" tabindex="-1" data-theme="none" data-retailer="" data-tone="negative" data-source="grocery_dive" data-q="snap spending set to drop by $10b in 2026 the decline is being driven by benefit cuts to the federal program plus declining enrollment and is impacting the snack, soda and candy categories most, coresight research reported. grocery dive negative">
+            <span class="tone"><i class="f t-negative" aria-hidden="true">−</i>Negative</span>
+            <div><h4><a href="https://www.grocerydive.com/news/snap-spending-drop-10B-2026-coresight-research/886024" target="_blank" rel="noopener noreferrer">SNAP spending set to drop by $10B in 2026</a></h4><p>The decline is being driven by benefit cuts to the federal program plus declining enrollment and is impacting the snack, soda and candy categories most, Coresight Research reported.</p></div>
+            <span class="meta">Grocery Dive</span>
+          </li>
+          <li class="story" id="s33" tabindex="-1" data-theme="consumer_demand|supply_chain" data-retailer="" data-tone="neutral" data-source="supply_chain_dive" data-q="stellantis reveals plans to periodically idle 11 north america plants in q1 the shutdowns planned for early 2027 come as demand and inventory continue to shift in opposite directions. supply chain dive neutral consumer demand supply chain">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/stellantis-reveals-plans-to-periodically-idle-11-north-america-plants-in-q1/886016" target="_blank" rel="noopener noreferrer">Stellantis reveals plans to periodically idle 11 North America plants in Q1</a></h4><p>The shutdowns planned for early 2027 come as demand and inventory continue to shift in opposite directions.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Consumer demand, Supply chain</b></span>
+          </li>
+          <li class="story" id="s34" tabindex="-1" data-theme="supply_chain" data-retailer="" data-tone="neutral" data-source="supply_chain_dive" data-q="fedex’s peak season operations receive a helping hand from robots the carrier is looking to scale its trailer loading and unloading systems after the holiday shipping rush, an executive told supply chain dive. supply chain dive neutral supply chain">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.supplychaindive.com/news/fedexs-peak-season-operations-receive-a-helping-hand-from-robots/885927" target="_blank" rel="noopener noreferrer">FedEx’s peak season operations receive a helping hand from robots</a></h4><p>The carrier is looking to scale its trailer loading and unloading systems after the holiday shipping rush, an executive told Supply Chain Dive.</p></div>
+            <span class="meta">Supply Chain Dive<br><b>Supply chain</b></span>
+          </li>
+          <li class="story" id="s35" tabindex="-1" data-theme="supply_chain" data-retailer="" data-tone="neutral" data-source="grocery_dive" data-q="sprouts invests $150m in new distribution center the specialty grocer plans to open its latest facility in south carolina in the second half of 2028. grocery dive neutral supply chain">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.grocerydive.com/news/sprouts-farmers-market-south-carolina-distribution-center/886009" target="_blank" rel="noopener noreferrer">Sprouts invests $150M in new distribution center</a></h4><p>The specialty grocer plans to open its latest facility in South Carolina in the second half of 2028.</p></div>
+            <span class="meta">Grocery Dive<br><b>Supply chain</b></span>
+          </li>
+          <li class="story" id="s36" tabindex="-1" data-theme="none" data-retailer="" data-tone="neutral" data-source="food_dive" data-q="general mills names new cmo as lines between culture, commerce blur ben irby, previously head of snacking, will take on the marketing role after the cheerios maker unveiled a new operating model that seeks to bolster growth. food dive neutral">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.fooddive.com/news/general-mills-names-new-cmo-as-lines-between-culture-commerce-blur/877374" target="_blank" rel="noopener noreferrer">General Mills names new CMO as lines between culture, commerce blur</a></h4><p>Ben Irby, previously head of snacking, will take on the marketing role after the Cheerios maker unveiled a new operating model that seeks to bolster growth.</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+          <li class="story" id="s37" tabindex="-1" data-theme="consumer_demand" data-retailer="" data-tone="neutral" data-source="food_dive" data-q="why pepsico sees power in hydration powders offerings from gatorade zero and propel are seeing sales pop as consumers demand more convenience, portability and functional benefits from their drinks. food dive neutral consumer demand">
+            <span class="tone"><i class="f t-neutral" aria-hidden="true"></i>Neutral</span>
+            <div><h4><a href="https://www.fooddive.com/news/pepsico-hydration-powder-propel-gatorade/885944" target="_blank" rel="noopener noreferrer">Why PepsiCo sees power in hydration powders</a></h4><p>Offerings from Gatorade Zero and Propel are seeing sales pop as consumers demand more convenience, portability and functional benefits from their drinks.</p></div>
+            <span class="meta">Food Dive<br><b>Consumer demand</b></span>
+          </li>
+          <li class="story" id="s38" tabindex="-1" data-theme="none" data-retailer="" data-tone="negative" data-source="food_dive" data-q="del monte to cut 3,000 jobs as it consolidates its banana footprint the fresh produce company is closing 11 farms in costa rica, as production expenses far exceed grocery store prices for the fruit. food dive negative">
+            <span class="tone"><i class="f t-negative" aria-hidden="true">−</i>Negative</span>
+            <div><h4><a href="https://www.fooddive.com/news/Del-monte-closures-jobs-input-costs-bananas-costa-rica/886015" target="_blank" rel="noopener noreferrer">Del Monte to cut 3,000 jobs as it consolidates its banana footprint</a></h4><p>The fresh produce company is closing 11 farms in Costa Rica, as production expenses far exceed grocery store prices for the fruit.</p></div>
+            <span class="meta">Food Dive</span>
+          </li>
+        </ul></section>
+      </section>
+    </main>
+    <footer class="note">Built from public RSS feeds only. This page works offline.</footer>
   </div>
-
+  <div id="tip" role="tooltip" hidden></div>
+  <div id="pop" hidden><span id="pop-text"></span><button type="button" id="pop-see">See them</button><button type="button" id="pop-clear">Clear</button></div>
   <script>
-    (function () {
-      var searchInput = document.getElementById("signal-search");
-      var pills = Array.prototype.slice.call(document.querySelectorAll(".filter-pill"));
-      var cards = Array.prototype.slice.call(document.querySelectorAll(".signal-card"));
-      var countEl = document.getElementById("result-count");
-      var activeType = "all";
-      var activeVal = "all";
-
-      function applyFilters() {
-        var q = (searchInput.value || "").trim().toLowerCase();
-        var shown = 0;
-        cards.forEach(function (card) {
-          var matchFilter = true;
-          if (activeType === "theme") {
-            var themes = (card.getAttribute("data-themes") || "").split(",");
-            matchFilter = themes.indexOf(activeVal) !== -1;
-          } else if (activeType === "retailer") {
-            var rets = (card.getAttribute("data-retailers") || "").split(",");
-            matchFilter = rets.indexOf(activeVal) !== -1;
-          } else if (activeType === "source") {
-            matchFilter = (card.getAttribute("data-source") || "") === activeVal;
-          } else if (activeType === "sentiment") {
-            matchFilter = (card.getAttribute("data-sentiment") || "") === activeVal;
-          } else if (activeType === "untagged") {
-            matchFilter = !(card.getAttribute("data-themes") || "").trim();
-          }
-          var matchSearch = !q || (card.getAttribute("data-search") || "").indexOf(q) !== -1;
-          if (matchFilter && matchSearch) {
-            card.classList.remove("hidden");
-            shown += 1;
-          } else {
-            card.classList.add("hidden");
-          }
-        });
-        if (countEl) {
-          countEl.textContent = shown + " of " + cards.length + " shown";
-        }
-      }
-
-      pills.forEach(function (pill) {
-        pill.addEventListener("click", function () {
-          pills.forEach(function (p) { p.classList.remove("active"); });
-          pill.classList.add("active");
-          activeType = pill.getAttribute("data-filter-type") || "all";
-          activeVal = pill.getAttribute("data-filter-val") || "all";
-          applyFilters();
-        });
-      });
-
-      if (searchInput) {
-        searchInput.addEventListener("input", applyFilters);
-      }
-    })();
-  </script>
+(function(){
+var $=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))},id=function(x){return document.getElementById(x)};
+var f={theme:'',retailer:'',tone:'',source:'',q:''},stories=$('.story'),btns=$('[data-k]'),list=id('list'),seen=false;
+function has(v,x){return v.split('|').indexOf(x)>-1}
+function apply(){
+  var ok={},n=0;
+  stories.forEach(function(s){var d=s.dataset;
+    var m=(!f.theme||has(d.theme,f.theme))&&(!f.retailer||has(d.retailer,f.retailer))&&(!f.tone||d.tone===f.tone)&&(!f.source||d.source===f.source)&&(!f.q||d.q.indexOf(f.q)>-1);
+    s.hidden=!m;ok[s.id]=m;if(m)n++;});
+  $('.day').forEach(function(d){d.hidden=!d.querySelector('.story:not([hidden])')});
+  $('.stack .f').forEach(function(x){x.classList.toggle('dim',!ok[x.dataset.id])});
+  btns.forEach(function(b){b.setAttribute('aria-pressed',f[b.dataset.k]===b.dataset.v)});
+  var names=btns.filter(function(b){return f[b.dataset.k]===b.dataset.v}).map(function(b){return b.dataset.n});
+  if(f.source)names.push(id('source').selectedOptions[0].text);if(f.q)names.push('\u201c'+f.q+'\u201d');
+  var on=names.length>0,t=on?n+' of '+stories.length+(n===1?' stories matches ':' stories match ')+names.join(' + '):'All '+stories.length+' stories, newest first';
+  if(on&&!n)t='No stories match '+names.join(' + ')+'. Clear a filter to see more.';
+  id('count').textContent=t;id('pop-text').textContent=t;id('clear').hidden=!on;id('pop').hidden=!on||seen;
+}
+btns.forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.k;f[k]=f[k]===b.dataset.v?'':b.dataset.v;apply()})});
+id('signal-search').addEventListener('input',function(){f.q=this.value.trim().toLowerCase();apply()});
+id('source').addEventListener('change',function(){f.source=this.value;apply()});
+function clear(){f={theme:'',retailer:'',tone:'',source:'',q:''};id('signal-search').value='';id('source').value='';apply()}
+id('clear').addEventListener('click',clear);id('pop-clear').addEventListener('click',clear);
+id('pop-see').addEventListener('click',function(){list.scrollIntoView()});
+new IntersectionObserver(function(x){seen=x[0].isIntersecting;apply()},{rootMargin:'0px 0px -25% 0px'}).observe(list);
+var tip=id('tip');
+$('.stack .f').forEach(function(x){
+  x.addEventListener('mousemove',function(ev){tip.innerHTML='';tip.append(x.dataset.tip);var s=document.createElement('span');s.textContent=x.dataset.sub;tip.append(s);tip.hidden=false;
+    tip.style.left=Math.max(8,Math.min(ev.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(8,ev.clientY-tip.offsetHeight-14)+'px'});
+  x.addEventListener('mouseleave',function(){tip.hidden=true});
+  if(x.closest('.bay'))x.addEventListener('click',function(){var s=id(x.dataset.id);if(s.hidden)clear();tip.hidden=true;s.scrollIntoView({block:'center'});s.focus({preventScroll:true});s.classList.add('hit');setTimeout(function(){s.classList.remove('hit')},1800)});
+});
+var fb=id('feed-health-toggle'),fp=id('feed-health-panel');
+function open(o){fp.hidden=!o;fb.setAttribute('aria-expanded',o)}
+fb.addEventListener('click',function(){open(fp.hidden)});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!fp.hidden){open(false);fb.focus()}});
+apply();
+})();
+</script>
 </body>
 </html>

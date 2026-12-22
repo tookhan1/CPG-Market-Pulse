@@ -1,9 +1,11 @@
-"""Build dark-slate interactive HTML dashboard, Markdown brief, and CSV export from SQLite."""
+"""Build store-shelf interactive HTML dashboard, Markdown brief, and CSV export from SQLite."""
 
 import argparse
+from collections import Counter
 import csv
 from datetime import datetime
 import html
+from itertools import groupby
 import json
 from pathlib import Path
 import sqlite3
@@ -112,109 +114,130 @@ def _safe_href(url: str) -> str:
     return "#"
 
 
-def render_bucket_svg(buckets: list[dict]) -> str:
-    """Render inline SVG horizontal grouped bar chart: Current 7d vs Prior 7d."""
-    if not buckets:
-        return '<svg viewBox="0 0 560 120" width="100%" role="img" aria-label="No bucket data"><text x="20" y="60" fill="#94a3b8" font-size="13">No bucket data available</text></svg>'
+THEME_LABELS = {"tariffs_trade": "Tariffs and trade", "none": "No theme"}
+# Tone key -> (label, glyph). Order is severity: risk alerts sit closest to the price tag.
+TONES = {
+    "risk_alert": ("Risk alert", "!"),
+    "negative": ("Negative", "\u2212"),
+    "positive": ("Positive", "+"),
+    "neutral": ("Neutral", ""),
+}
+TONE_ORDER = list(TONES)
 
-    width = 560
-    label_w = 132
-    right_pad = 72
-    chart_w = width - label_w - right_pad
-    row_h = 44
-    top_pad = 36
-    bottom_pad = 24
-    height = top_pad + len(buckets) * row_h + bottom_pad
 
-    max_val = max([1, *(b["current_7d"] for b in buckets), *(b["prior_7d"] for b in buckets)])
+def _esc(value: object) -> str:
+    return html.escape(str(value), quote=True)
 
-    rows_svg = []
-    for idx, b in enumerate(buckets):
-        y = top_pad + idx * row_h
-        cur_w = max(0, (b["current_7d"] / max_val) * chart_w)
-        pri_w = max(0, (b["prior_7d"] / max_val) * chart_w)
-        status = b.get("status", "BASELINE")
-        status_color = {
-            "SPIKE": "#f59e0b",
-            "ELEVATED": "#38bdf8",
-            "STEADY": "#34d399",
-            "BASELINE": "#64748b",
-            "NO HITS": "#475569",
-        }.get(status, "#64748b")
 
-        rows_svg.append(
-            f"""
-      <g>
-        <text x="{label_w - 10}" y="{y + 15}" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">{html.escape(_pretty_label(b['name']))}</text>
-        <rect x="{label_w}" y="{y + 3}" width="{chart_w}" height="11" rx="3" fill="#1e293b"/>
-        <rect x="{label_w}" y="{y + 3}" width="{cur_w:.1f}" height="11" rx="3" fill="#38bdf8"/>
-        <text x="{label_w + cur_w + 6:.1f}" y="{y + 12}" fill="#e2e8f0" font-size="10.5" font-weight="600">{b['current_7d']}</text>
-        <rect x="{label_w}" y="{y + 18}" width="{chart_w}" height="9" rx="3" fill="#1e293b"/>
-        <rect x="{label_w}" y="{y + 18}" width="{pri_w:.1f}" height="9" rx="3" fill="#475569"/>
-        <text x="{label_w + pri_w + 6:.1f}" y="{y + 26}" fill="#94a3b8" font-size="10">{b['prior_7d']}</text>
-        <text x="{width - 6}" y="{y + 17}" text-anchor="end" fill="{status_color}" font-size="10" font-weight="700" letter-spacing="0.04em">{html.escape(status)}</text>
-      </g>"""
+def _theme_label(slug: str) -> str:
+    return THEME_LABELS.get(slug, slug.replace("_", " ").capitalize())
+
+
+def _tone(value: str) -> str:
+    """Clamp to a known tone; Gemini output can contain anything."""
+    return value if value in TONES else "neutral"
+
+
+def _join(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def _stories(count: int) -> str:
+    return f"{count} {'story' if count == 1 else 'stories'}"
+
+
+def _day_label(ts_str: str, fmt: str) -> str:
+    dt = parse_utc(ts_str)
+    return f"{dt.strftime(fmt)} {dt.day}" if dt else "Undated"
+
+
+def _tone_mark(tone: str, attrs: str = 'aria-hidden="true"') -> str:
+    return f'<i class="f t-{tone}" {attrs}>{TONES[tone][1]}</i>'
+
+
+def _facings(items: list[dict]) -> str:
+    """One block per story, like product facings on a shelf."""
+    items = sorted(items, key=lambda i: TONE_ORDER.index(_tone(i["sentiment"])))
+    counts = Counter(TONES[_tone(i["sentiment"])][0].lower() for i in items)
+    label = f"{_stories(len(items))}: " + ", ".join(f"{n} {tone}" for tone, n in counts.items())
+    blocks = "".join(
+        _tone_mark(
+            _tone(i["sentiment"]),
+            f'data-id="{i["id"]}" data-tip="{_esc(i["title"])}" '
+            f'data-sub="{TONES[_tone(i["sentiment"])][0]}, {_esc(_pretty_label(i["source"]))}"',
         )
+        for i in items
+    )
+    return f'<div class="stack" role="img" aria-label="{_esc(label)}">{blocks}</div>'
 
-    grid_lines = []
-    for tick in (0, 0.5, 1.0):
-        gx = label_w + chart_w * tick
-        gval = int(round(max_val * tick))
-        grid_lines.append(
-            f'<line x1="{gx:.1f}" y1="{top_pad - 6}" x2="{gx:.1f}" y2="{height - bottom_pad}" stroke="#1e293b" stroke-dasharray="3 3"/>'
-            f'<text x="{gx:.1f}" y="{height - 7}" text-anchor="middle" fill="#64748b" font-size="10">{gval}</text>'
+
+def render_shelf(digest: dict, current: list[dict]) -> str:
+    """Render current-week stories as a store shelf: one bay per theme, price tag below."""
+
+    def bay(key: str, items: list[dict], note: str, spike: bool = False) -> str:
+        share = 100 * len(items) / max(1, len(current))
+        body = _facings(items) if items else '<p class="gap">No stories<br>this week</p>'
+        flag = '<span class="flag">Spike</span>' if spike else ""
+        label = _esc(_theme_label(key))
+        return f"""
+      <div class="bay{' back' if key == 'none' else ''}">
+        {body}
+        <button type="button" class="tag" data-k="theme" data-v="{_esc(key)}" data-n="{label}" aria-pressed="false">
+          <span class="tag-name">{label}</span>
+          <span class="tag-row"><b>{len(items)}</b><span class="tag-unit">{share:.0f}% of<br>stories</span></span>
+          <span class="tag-was">{_esc(note)}</span>{flag}
+        </button>
+      </div>"""
+
+    bays = [
+        bay(
+            b["name"],
+            [i for i in current if b["name"] in i["tags"]],
+            f"Was {b['prior_7d']} last week" if digest["prior_7d"] else "No prior week yet",
+            b["status"] == "SPIKE",
         )
-
-    return f"""<svg class="chart-svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="Theme Bucket Volume: Current 7d vs Prior 7d">
-      <g transform="translate({label_w}, 12)">
-        <rect x="0" y="0" width="12" height="8" rx="2" fill="#38bdf8"/>
-        <text x="17" y="8" fill="#cbd5e1" font-size="11">Current 7d</text>
-        <rect x="92" y="0" width="12" height="8" rx="2" fill="#475569"/>
-        <text x="109" y="8" fill="#94a3b8" font-size="11">Prior 7d</text>
-      </g>
-      {''.join(grid_lines)}
-      {''.join(rows_svg)}
-    </svg>"""
+        for b in sorted(digest["buckets"], key=lambda b: (-b["current_7d"], b["name"]))
+    ]
+    bays.append(bay("none", [i for i in current if not i["tags"]], "Matched no theme"))
+    return f'<div class="shelf" style="--bays:{len(digest["buckets"])}">{"".join(bays)}\n      </div>'
 
 
-def render_retailer_svg(retailers: list[dict]) -> str:
-    """Render inline SVG horizontal leaderboard bar chart for retailer mentions."""
-    if not retailers:
-        return '<svg viewBox="0 0 560 120" width="100%" role="img" aria-label="No retailer data"><text x="20" y="60" fill="#94a3b8" font-size="13">No retailer entities configured</text></svg>'
+def _headline(digest: dict) -> tuple[str, str, str]:
+    """Plain-language summary of the week: (lead sentence, gap sentence, context)."""
+    total, prior = digest["current_7d"], digest["prior_7d"]
+    ranked = sorted(digest["buckets"], key=lambda b: (-b["current_7d"], b["name"]))
+    top = ranked[0]["current_7d"] if ranked else 0
 
-    width = 560
-    label_w = 132
-    right_pad = 64
-    chart_w = width - label_w - right_pad
-    row_h = 36
-    top_pad = 36
-    bottom_pad = 24
-    height = top_pad + len(retailers) * row_h + bottom_pad
+    def names(buckets: list[dict]) -> str:
+        text = _join([_theme_label(b["name"]).lower() for b in buckets])
+        return text[:1].upper() + text[1:]
 
-    max_val = max([1, *(r["mentions"] for r in retailers)])
+    gap = ""
+    if not total:
+        lead = "No stories in the last 7 days."
+    elif not top:
+        lead = f"{_stories(total)} this week, none on a tracked theme."
+    else:
+        leaders = [b for b in ranked if b["current_7d"] == top]
+        empty = [b for b in ranked if not b["current_7d"]]
+        verb, each = ("leads", "") if len(leaders) == 1 else ("lead", " each")
+        lead = f"{names(leaders)} {verb} this week with {top} of {_stories(total)}{each}."
+        if len(empty) > 2:
+            gap = f"{len(empty)} themes have none."
+        elif empty:
+            gap = f"{names(empty)} {'has' if len(empty) == 1 else 'have'} none."
 
-    rows_svg = []
-    for idx, r in enumerate(retailers):
-        y = top_pad + idx * row_h
-        bar_w = max(0, (r["mentions"] / max_val) * chart_w)
-        fill = "#10b981" if idx == 0 and r["mentions"] > 0 else "#2dd4bf"
-        if r["mentions"] == 0:
-            fill = "#334155"
-        rows_svg.append(
-            f"""
-      <g>
-        <text x="{label_w - 10}" y="{y + 15}" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="500">{html.escape(r['name'])}</text>
-        <rect x="{label_w}" y="{y + 4}" width="{chart_w}" height="15" rx="4" fill="#1e293b"/>
-        <rect x="{label_w}" y="{y + 4}" width="{bar_w:.1f}" height="15" rx="4" fill="{fill}"/>
-        <text x="{width - 6}" y="{y + 16}" text-anchor="end" fill="#e2e8f0" font-size="11.5" font-weight="600">{r['mentions']}</text>
-      </g>"""
+    if not prior:
+        context = (
+            "This is the first week on file, so these are starting counts. "
+            "Week-over-week change appears once there is a prior week to compare."
         )
-
-    return f"""<svg class="chart-svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="Retailer Mentions Leaderboard">
-      <text x="{label_w}" y="19" fill="#94a3b8" font-size="11">Total mentions across deduplicated archive</text>
-      <text x="{width - 6}" y="19" text-anchor="end" fill="#94a3b8" font-size="11">Mentions</text>
-      {''.join(rows_svg)}
-    </svg>"""
+    elif digest["delta"]:
+        direction = "up" if digest["delta"] > 0 else "down"
+        context = f"{_stories(total)} this week, {direction} {abs(digest['delta'])} from {prior} last week."
+    else:
+        context = f"{_stories(total)} this week, the same as last week."
+    return lead, gap, context
 
 
 def render_markdown(digest: dict) -> str:
@@ -403,748 +426,310 @@ def write_csv(digest: dict, csv_path: Path) -> Path:
     return csv_path
 
 
+PAGE_CSS = """
+:root{--floor:#EDF1F0;--ink:#12372A;--ink2:#48635A;--rail:#B9C5C1;--rail-d:#8C9D97;--line:#D2DBD8;--tag:#FFD92E;--white:#fff;
+--risk:#B3122A;--neg:#D9780F;--pos:#1B6FA8;--neu:#A3B1AC;
+--face:Bahnschrift,"DIN Alternate","Avenir Next",Roboto,"Segoe UI",sans-serif;
+--cond:"Bahnschrift Condensed",Bahnschrift,"DIN Condensed","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--floor);color:var(--ink);font:400 16px/1.5 var(--face)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px 96px}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+:focus-visible{outline:3px solid var(--pos);outline-offset:2px}
+h1,h2,h3,h4,p,ul,ol{margin:0;padding:0}
+ul,ol{list-style:none}
+.bar{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;padding:20px 0;font-size:15px;color:var(--ink2)}
+.bar strong{font-size:18px;color:var(--ink);margin-right:auto}
+.bar button{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+#feed-health-panel{background:var(--white);padding:12px 20px;margin-bottom:12px;overflow-x:auto;font-size:14px}
+#feed-health-panel table{border-collapse:collapse;width:100%}
+#feed-health-panel th,#feed-health-panel td{text-align:left;padding:7px 16px 7px 0;white-space:nowrap}
+#feed-health-panel th{font-weight:600}
+#feed-health-panel .num{text-align:right}
+.bar .warn{color:var(--risk);font-weight:600}
+.lead{padding:28px 0 36px}
+h1{font-size:clamp(27px,3.4vw,40px);line-height:1.12;font-weight:600;letter-spacing:-.015em;max-width:52ch}
+.lead p{margin-top:14px;max-width:66ch;color:var(--ink2)}
+h2{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+
+.f{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:22px;border-radius:2px;background:var(--neu);color:#fff;font:700 15px/1 var(--face);font-style:normal}
+.t-risk_alert{background:var(--risk)}
+.t-negative{background:var(--neg);color:#1d1000}
+.t-positive{background:var(--pos)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:22px;font-size:15px}
+.key{display:inline-flex;align-items:center;gap:8px;padding:4px 0;border-bottom:2px solid transparent}
+.key:hover{border-color:var(--rail-d)}
+.key[aria-pressed=true]{border-color:var(--ink)}
+
+.shelf{display:grid;grid-template-columns:repeat(var(--bays),minmax(0,1fr)) minmax(0,1.7fr)}
+.bay{display:grid;grid-row:span 2;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:0;min-width:0}
+.bay .stack{align-self:end;display:flex;flex-wrap:wrap-reverse;gap:3px;padding:0 6px;min-height:44px}
+.bay .stack .f{width:calc((100% - 6px)/3);height:44px;font-size:20px;cursor:pointer;transition:opacity .15s}
+.bay.back .stack .f{width:calc((100% - 12.1px)/5)}
+.f.dim{opacity:.16}
+.stack .f:not(.dim):hover{outline:3px solid var(--ink);outline-offset:-3px}
+.gap{align-self:end;margin:0 6px;height:91px;display:flex;align-items:center;justify-content:center;text-align:center;border:2px dashed var(--rail-d);border-bottom:0;font-size:14px;line-height:1.3;color:var(--ink2)}
+.tag{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:20px 6px 0;isolation:isolate}
+.tag:before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:30px;background:var(--rail);border-top:4px solid var(--rail-d)}
+.tag .tag-name,.tag .tag-row,.tag .tag-was{display:block;background:var(--tag);padding:0 8px;white-space:nowrap}
+.tag .tag-name{padding-top:8px;border-radius:3px 3px 0 0;font:600 16px/1.2 var(--cond);font-stretch:75%;white-space:nowrap}
+.tag .tag-row{display:flex;align-items:center;gap:8px}
+.tag b{font:700 46px/1.05 var(--cond);font-stretch:75%;letter-spacing:-.02em}
+.tag-unit{font:400 13px/1.15 var(--cond);font-stretch:75%}
+.tag .tag-was{padding-bottom:8px;border-radius:0 0 3px 3px;font:400 14px/1.2 var(--cond);font-stretch:75%}
+.back .tag>span:not(.flag){background:var(--white)}
+.tag:hover>span:not(.flag){filter:brightness(.95)}
+.tag[aria-pressed=true]>span:not(.flag){background:var(--ink);color:#fff}
+.flag{position:absolute;right:3px;top:9px;background:var(--risk);color:#fff;border-radius:2px;padding:1px 7px;font:600 14px/1.4 var(--cond);font-stretch:75%}
+.note{font-size:14px;color:var(--ink2);max-width:72ch}
+.shelf+.note{margin-top:18px}
+
+.two{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:64px;margin:68px 0}
+.watch{margin-top:20px}
+.watch li{display:flex;gap:16px;padding:0 0 26px}
+.watch .f{margin-top:3px;width:22px;height:27px;font-size:17px}
+.watch h3{font-size:21px;line-height:1.25;font-weight:600;letter-spacing:-.005em;text-wrap:balance}
+.watch a,.story a{text-decoration-line:none}
+.watch a:hover,.story a:hover{text-decoration-line:underline}
+.watch p{margin-top:6px;max-width:64ch}
+.watch .why{font-size:14px;color:var(--ink2)}
+.rets{margin:16px 0 14px}
+.ret{display:grid;grid-template-columns:112px 1fr auto;align-items:center;width:100%;padding:7px 8px;margin:0 -8px;border-radius:3px}
+.ret:hover{background:#DFE6E4}
+.ret[aria-pressed=true]{background:var(--ink);color:#fff}
+.ret .stack{display:flex;flex-wrap:wrap;gap:3px}
+
+.tools{position:sticky;top:0;z-index:2;background:var(--floor);display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;padding:14px 0;border-bottom:4px solid var(--rail-d)}
+.tools h2{margin-right:auto}
+.tools input,.tools select{font:inherit;font-size:15px;color:var(--ink);background:var(--white);border:1px solid var(--rail-d);border-radius:3px;padding:8px 10px;height:40px}
+.tools input{width:260px}
+.tools input::placeholder{color:var(--ink2);opacity:1}
+#status{font-size:15px;padding:14px 0 0;min-height:38px;color:var(--ink2)}
+#status button,#pop button{text-decoration:underline;text-underline-offset:3px;margin-left:10px}
+.day{padding-top:20px}
+.day>h3{font-size:16px;font-weight:600;padding-bottom:4px}
+.story{display:grid;grid-template-columns:112px minmax(0,1fr) 180px;gap:20px;padding:13px 0;border-bottom:1px solid var(--line);scroll-margin-top:90px}
+.story.hit{background:var(--tag);box-shadow:0 0 0 10px var(--tag)}
+.tone{display:flex;gap:9px;align-items:center;align-self:start;font-size:14px;color:var(--ink2)}
+.story h4{font-size:17px;line-height:1.3;font-weight:600}
+.story p{font-size:15px;color:var(--ink2);margin-top:3px;max-width:74ch}
+.meta{font-size:14px;color:var(--ink2);line-height:1.4}
+.meta b{font-weight:400;color:var(--ink)}
+[hidden]{display:none!important}
+#tip{position:fixed;z-index:9;pointer-events:none;max-width:290px;background:var(--ink);color:#fff;border-radius:3px;padding:9px 12px;font-size:14px;line-height:1.35}
+#tip span{display:block;opacity:.8;margin-top:3px}
+#pop{position:fixed;z-index:5;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:3px;padding:12px 18px;font-size:15px;max-width:calc(100vw - 32px)}
+footer{margin-top:44px}
+@media(max-width:1120px){.shelf{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bay .stack,.gap{margin-top:28px}
+.back{grid-column:1/-1}
+.bay .stack .f{width:44px!important}}
+@media(max-width:900px){.two{grid-template-columns:1fr;gap:44px}
+.story{grid-template-columns:minmax(0,1fr) 150px}
+.tone{grid-column:1/-1;margin-bottom:-14px}}
+@media(max-width:560px){.wrap{padding:0 16px 96px}
+.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}
+.story{grid-template-columns:1fr;gap:8px}
+.tone{margin:0}
+.tools{position:static}
+.tools h2{width:100%}
+.tools input{flex:1;width:auto;min-width:0}
+.bar strong{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}
+*{transition:none!important}}
+"""
+
+PAGE_JS = """
+(function(){
+var $=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))},id=function(x){return document.getElementById(x)};
+var f={theme:'',retailer:'',tone:'',source:'',q:''},stories=$('.story'),btns=$('[data-k]'),list=id('list'),seen=false;
+function has(v,x){return v.split('|').indexOf(x)>-1}
+function apply(){
+  var ok={},n=0;
+  stories.forEach(function(s){var d=s.dataset;
+    var m=(!f.theme||has(d.theme,f.theme))&&(!f.retailer||has(d.retailer,f.retailer))&&(!f.tone||d.tone===f.tone)&&(!f.source||d.source===f.source)&&(!f.q||d.q.indexOf(f.q)>-1);
+    s.hidden=!m;ok[s.id]=m;if(m)n++;});
+  $('.day').forEach(function(d){d.hidden=!d.querySelector('.story:not([hidden])')});
+  $('.stack .f').forEach(function(x){x.classList.toggle('dim',!ok[x.dataset.id])});
+  btns.forEach(function(b){b.setAttribute('aria-pressed',f[b.dataset.k]===b.dataset.v)});
+  var names=btns.filter(function(b){return f[b.dataset.k]===b.dataset.v}).map(function(b){return b.dataset.n});
+  if(f.source)names.push(id('source').selectedOptions[0].text);if(f.q)names.push('\\u201c'+f.q+'\\u201d');
+  var on=names.length>0,t=on?n+' of '+stories.length+(n===1?' stories matches ':' stories match ')+names.join(' + '):'All '+stories.length+' stories, newest first';
+  if(on&&!n)t='No stories match '+names.join(' + ')+'. Clear a filter to see more.';
+  id('count').textContent=t;id('pop-text').textContent=t;id('clear').hidden=!on;id('pop').hidden=!on||seen;
+}
+btns.forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.k;f[k]=f[k]===b.dataset.v?'':b.dataset.v;apply()})});
+id('signal-search').addEventListener('input',function(){f.q=this.value.trim().toLowerCase();apply()});
+id('source').addEventListener('change',function(){f.source=this.value;apply()});
+function clear(){f={theme:'',retailer:'',tone:'',source:'',q:''};id('signal-search').value='';id('source').value='';apply()}
+id('clear').addEventListener('click',clear);id('pop-clear').addEventListener('click',clear);
+id('pop-see').addEventListener('click',function(){list.scrollIntoView()});
+new IntersectionObserver(function(x){seen=x[0].isIntersecting;apply()},{rootMargin:'0px 0px -25% 0px'}).observe(list);
+var tip=id('tip');
+$('.stack .f').forEach(function(x){
+  x.addEventListener('mousemove',function(ev){tip.innerHTML='';tip.append(x.dataset.tip);var s=document.createElement('span');s.textContent=x.dataset.sub;tip.append(s);tip.hidden=false;
+    tip.style.left=Math.max(8,Math.min(ev.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(8,ev.clientY-tip.offsetHeight-14)+'px'});
+  x.addEventListener('mouseleave',function(){tip.hidden=true});
+  if(x.closest('.bay'))x.addEventListener('click',function(){var s=id(x.dataset.id);if(s.hidden)clear();tip.hidden=true;s.scrollIntoView({block:'center'});s.focus({preventScroll:true});s.classList.add('hit');setTimeout(function(){s.classList.remove('hit')},1800)});
+});
+var fb=id('feed-health-toggle'),fp=id('feed-health-panel');
+function open(o){fp.hidden=!o;fb.setAttribute('aria-expanded',o)}
+fb.addEventListener('click',function(){open(fp.hidden)});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!fp.hidden){open(false);fb.focus()}});
+apply();
+})();
+"""
+
+
 def render_html(digest: dict) -> str:
-    mode_class = "badge-live" if digest["run_mode"] == "LIVE" else "badge-offline"
-    health_ok = digest["feeds_ok"] == digest["feeds_total"] and digest["feeds_total"] > 0
-    health_class = "pill-ok" if health_ok else ("pill-warn" if digest["feeds_ok"] > 0 else "pill-err")
+    items = [{**item, "id": f"s{n}"} for n, item in enumerate(digest["items"])]
+    current = [i for i in items if i["window"] == "current_7d"]
+    lead, gap, context = _headline(digest)
+    feeds_ok = digest["feeds_ok"] == digest["feeds_total"] and digest["feeds_total"] > 0
+    mode = "Live feeds" if digest["run_mode"] == "LIVE" else "Offline sample"
+    updated = _fmt_human_utc(digest["as_of"]).replace(" · ", ", ")
 
-    bucket_svg = render_bucket_svg(digest["buckets"])
-    retailer_svg = render_retailer_svg(digest["retailers"])
-
-    human_ts = _fmt_human_utc(digest["as_of"])
-    is_cold_start = bool(digest.get("is_cold_start"))
-    spike_sub = (
-        "Cold-start baseline (awaiting prior 7d history)"
-        if is_cold_start
-        else f"{digest['elevated_buckets']} elevated theme bucket(s)"
-    )
-    top_retailer_sub = digest["top_retailer"].get(
-        "subtitle",
-        f"{digest['top_retailer']['mentions']} total mentions ({digest['top_retailer']['current_7d']} in 7d)",
-    )
-    untagged_count = digest.get("untagged_count", 0)
-    bucket_hit_total = digest.get("bucket_hit_total", sum(b["current_7d"] for b in digest["buckets"]))
-
-    if digest["feed_health"]:
-        health_rows_html = "\n".join(
-            f"""
-        <tr>
-          <td>{html.escape(_pretty_label(h['feed_name']))}</td>
-          <td><a class="health-url" href="{_safe_href(h['feed_url'])}" target="_blank" rel="noopener noreferrer">{html.escape(h['feed_url'])}</a></td>
-          <td><span class="status {'status-steady' if h['status'] == 'ok' else 'status-error'}">{'OK' if h['status'] == 'ok' else 'ERROR'}</span></td>
-          <td class="num">{h['item_count']}</td>
-          <td class="num">{html.escape(_fmt_human_utc(h['fetched_at']))}</td>
-        </tr>"""
-            for h in digest["feed_health"]
-        )
-        feed_health_panel_body = f"""
-      <div style="overflow-x:auto;">
-        <table class="health-table">
-          <thead>
-            <tr>
-              <th>Feed</th>
-              <th>RSS URL</th>
-              <th>Status</th>
-              <th class="num">Items</th>
-              <th class="num">Last Fetched (UTC)</th>
-            </tr>
-          </thead>
-          <tbody>{health_rows_html}
-          </tbody>
-        </table>
-      </div>"""
-    else:
-        feed_health_panel_body = '<p class="empty-note">No feed health telemetry recorded for this run.</p>'
-
-    bucket_rows = "\n".join(
+    health_rows = "".join(
         f"""
-        <tr>
-          <td>{html.escape(_pretty_label(b['name']))}</td>
-          <td class="num">{b['current_7d']}</td>
-          <td class="num">{b['prior_7d']}</td>
-          <td class="num delta-{('pos' if b['delta'] > 0 else ('neg' if b['delta'] < 0 else 'flat'))}">{html.escape(_fmt_delta(b['delta']))}</td>
-          <td class="num">{b['share_of_voice_pct']:.1f}%</td>
-          <td><span class="status status-{html.escape(b['status'].lower().replace(' ', '_'))}">{html.escape(b['status'])}</span></td>
-        </tr>"""
-        for b in digest["buckets"]
+          <tr><td>{_esc(_pretty_label(h['feed_name']))}</td><td>{'OK' if h['status'] == 'ok' else 'Failed'}</td>
+          <td class="num">{h['item_count']}</td><td>{_esc(_fmt_human_utc(h['fetched_at']).replace(' · ', ', '))}</td>
+          <td><a href="{_safe_href(h['feed_url'])}" target="_blank" rel="noopener noreferrer">{_esc(h['feed_url'])}</a></td></tr>"""
+        for h in digest["feed_health"]
+    )
+    health_body = (
+        f"""<table>
+          <thead><tr><th>Feed</th><th>Status</th><th class="num">Stories</th><th>Last fetched</th><th>Address</th></tr></thead>
+          <tbody>{health_rows}
+          </tbody>
+        </table>"""
+        if health_rows
+        else "<p>No feed status was recorded for this run.</p>"
     )
 
-    ver = digest["citation_verification"]
-    if digest["executive_brief"]:
-        brief_cards = "\n".join(
+    tone_counts = Counter(_tone(i["sentiment"]) for i in current)
+    tone_keys = "".join(
+        f'<button type="button" class="key" data-k="tone" data-v="{key}" data-n="{label}" aria-pressed="false">'
+        f"{_tone_mark(key)}{label} <b>{tone_counts[key]}</b></button>"
+        for key, (label, _) in TONES.items()
+    )
+
+    watch = []
+    for sig in digest["executive_brief"]:
+        tone = _tone(sig["sentiment"])
+        why = [TONES[tone][0]]
+        if sig.get("retailers"):
+            why.append("names " + _join(sig["retailers"]))
+        themes = [_theme_label(t).lower() for t in sig.get("themes", []) if t != "general"]
+        if themes:
+            why.append("covers " + _join(themes))
+        watch.append(
             f"""
-        <article class="brief-card">
-          <div class="brief-top">
-            <span class="brief-rank">0{idx}</span>
-            <span class="sentiment sentiment-{html.escape(sig['sentiment'])}">{html.escape(_pretty_label(sig['sentiment']))}</span>
-            <span class="chip-theme">{html.escape(_pretty_label(sig['primary_theme']))}</span>
-            <span class="brief-date">{html.escape(sig['published_utc'][:10] if sig['published_utc'] else 'n/a')}</span>
-          </div>
-          <h3><a href="{_safe_href(sig['url'])}" target="_blank" rel="noopener noreferrer">{html.escape(sig['headline'])}</a></h3>
-          <p>{html.escape(sig['insight'])}</p>
-          <div class="brief-foot">
-            <span class="source-label">{html.escape(_pretty_label(sig['source']))}</span>
-            <span class="verified-mark">&#10003; Verified Source</span>
-          </div>
-        </article>"""
-            for idx, sig in enumerate(digest["executive_brief"], start=1)
+          <li>{_tone_mark(tone)}<div>
+            <h3><a href="{_safe_href(sig['url'])}" target="_blank" rel="noopener noreferrer">{_esc(sig['headline'])}</a></h3>
+            <p>{_esc(sig['insight'])}</p>
+            <p class="why">{_esc(', '.join(why))}. {_esc(_pretty_label(sig['source']))}, {_day_label(sig['published_utc'], '%b')}.</p>
+          </div></li>"""
         )
+    watch_html = "".join(watch) or "<li>No stories to rank yet. Run the feed fetch to add some.</li>"
+    ver = digest["citation_verification"]
+    if digest["synthesis_mode"] == "gemini":
+        method = "Picked and summarized by Gemini."
     else:
-        brief_cards = '<p class="empty-note">No verified signals available.</p>'
+        method = "Ranked by recency, tone, themes and retailers named."
+        if digest["synthesis_mode"] == "deterministic_fallback":
+            method += " Gemini was not used for this run."
 
-    # Interactive filter pills
-    theme_pills = "".join(
-        f'<button type="button" class="filter-pill" data-filter-type="theme" data-filter-val="{html.escape(b["name"])}">{html.escape(_pretty_label(b["name"]))}</button>'
-        for b in digest["buckets"]
+    retailer_rows = "".join(
+        f"""
+          <li><button type="button" class="ret" data-k="retailer" data-v="{_esc(r['name'])}" data-n="{_esc(r['name'])}" aria-pressed="false">
+            <span>{_esc(r['name'])}</span>{_facings([i for i in current if r['name'] in i['retailers']])}<b>{r['current_7d']}</b></button></li>"""
+        for r in sorted(digest["retailers"], key=lambda r: (-r["current_7d"], r["name"]))
+        if r["current_7d"]
     )
-    retailer_pills = "".join(
-        f'<button type="button" class="filter-pill pill-retailer" data-filter-type="retailer" data-filter-val="{html.escape(r["name"].lower())}">{html.escape(r["name"])}</button>'
-        for r in digest["retailers"]
-        if r["mentions"] > 0
-    )
-    source_pills = "".join(
-        f'<button type="button" class="filter-pill pill-source" data-filter-type="source" data-filter-val="{html.escape(s)}">{html.escape(_pretty_label(s))}</button>'
-        for s in digest["sources"]
+    unnamed = [r["name"] for r in digest["retailers"] if not r["current_7d"]]
+    unnamed_note = (
+        f'<p class="note">Tracked but not named this week: {_esc(_join(unnamed))}.</p>' if unnamed else ""
     )
 
-    if digest["items"]:
-        feed_cards = []
-        for item in digest["items"]:
-            themes_attr = ",".join(item["tags"])
-            retailers_attr = ",".join(r.lower() for r in item["retailers"])
-            search_blob = f"{item['title']} {item['summary']} {item['source']} {' '.join(item['tags'])} {' '.join(item['retailers'])} {item['sentiment']}".lower()
-
-            theme_badges = " ".join(
-                f'<span class="tag tag-theme">{html.escape(_pretty_label(t))}</span>'
-                for t in item["tags"]
-            )
-            ret_badges = " ".join(
-                f'<span class="tag tag-retailer">{html.escape(r)}</span>'
-                for r in item["retailers"]
-            )
-            date_str = item["published_utc"][:10] if item["published_utc"] else "n/a"
-            feed_cards.append(
+    days = []
+    for day, group in groupby(items, key=lambda i: _day_label(i["published_utc"], "%A, %B")):
+        rows = []
+        for i in group:
+            tone = _tone(i["sentiment"])
+            labels = [_theme_label(t) for t in i["tags"]] + i["retailers"]
+            source = _pretty_label(i["source"])
+            search = " ".join([i["title"], i["summary"], source, TONES[tone][0], *labels]).lower()
+            rows.append(
                 f"""
-        <article class="signal-card"
-          data-themes="{html.escape(themes_attr)}"
-          data-retailers="{html.escape(retailers_attr)}"
-          data-source="{html.escape(item['source'])}"
-          data-sentiment="{html.escape(item['sentiment'])}"
-          data-search="{html.escape(search_blob)}">
-          <div class="signal-head">
-            <span class="sentiment sentiment-{html.escape(item['sentiment'])}">{html.escape(_pretty_label(item['sentiment']))}</span>
-            <span class="signal-meta">{html.escape(date_str)} &middot; {html.escape(_pretty_label(item['source']))} &middot; {html.escape(_pretty_label(item['window']))}</span>
-          </div>
-          <h3><a href="{_safe_href(item['link'])}" target="_blank" rel="noopener noreferrer">{html.escape(item['title'])}</a></h3>
-          <p class="signal-summary">{html.escape(item['summary'])}</p>
-          <div class="signal-tags">{theme_badges} {ret_badges}</div>
-        </article>"""
+          <li class="story" id="{i['id']}" tabindex="-1" data-theme="{_esc('|'.join(i['tags']) or 'none')}" data-retailer="{_esc('|'.join(i['retailers']))}" data-tone="{tone}" data-source="{_esc(i['source'])}" data-q="{_esc(search)}">
+            <span class="tone">{_tone_mark(tone)}{TONES[tone][0]}</span>
+            <div><h4><a href="{_safe_href(i['link'])}" target="_blank" rel="noopener noreferrer">{_esc(i['title'])}</a></h4><p>{_esc(i['summary'])}</p></div>
+            <span class="meta">{_esc(source)}{f'<br><b>{_esc(", ".join(labels))}</b>' if labels else ''}</span>
+          </li>"""
             )
-        feed_html = "\n".join(feed_cards)
-    else:
-        feed_html = '<p class="empty-note">No items found in database.</p>'
+        days.append(f'\n        <section class="day"><h3>{day}</h3><ul>{"".join(rows)}\n        </ul></section>')
+    source_options = "".join(
+        f'<option value="{_esc(s)}">{_esc(_pretty_label(s))}</option>' for s in digest["sources"]
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CPG Market Pulse &mdash; Executive Signal Dashboard</title>
-  <style>
-    :root {{
-      --bg: #070d1a;
-      --surface: #0f172a;
-      --surface-elevated: #141f35;
-      --border: #1e293b;
-      --border-strong: #334155;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
-      --text-dim: #64748b;
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.14);
-      --teal: #2dd4bf;
-      --green: #34d399;
-      --amber: #f59e0b;
-      --red: #f87171;
-    }}
-    * {{ box-sizing: border-box; }}
-    body {{
-      margin: 0;
-      padding: 28px 20px 56px;
-      background: radial-gradient(circle at top right, #10203a 0%, var(--bg) 48%);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      line-height: 1.5;
-      min-height: 100vh;
-    }}
-    .wrap {{ max-width: 1180px; margin: 0 auto; }}
-    header.topbar {{
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
-    }}
-    .brand h1 {{
-      font-size: 1.65rem;
-      margin: 0 0 4px;
-      letter-spacing: -0.02em;
-      font-weight: 700;
-    }}
-    .brand p {{
-      margin: 0;
-      color: var(--text-muted);
-      font-size: 0.92rem;
-    }}
-    .status-strip {{
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-top: 4px;
-    }}
-    .badge, .pill {{
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      border: 1px solid transparent;
-    }}
-    .badge-live {{ background: rgba(16, 185, 129, 0.14); color: var(--green); border-color: rgba(16, 185, 129, 0.35); }}
-    .badge-offline {{ background: rgba(245, 158, 11, 0.14); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }}
-    .pill-ok {{ background: var(--accent-soft); color: var(--accent); border-color: rgba(56, 189, 248, 0.35); }}
-    .pill-warn {{ background: rgba(245, 158, 11, 0.14); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }}
-    .pill-err {{ background: rgba(248, 113, 113, 0.14); color: var(--red); border-color: rgba(248, 113, 113, 0.35); }}
-    .pill-btn {{
-      font-family: inherit;
-      cursor: pointer;
-      transition: filter 0.15s ease, transform 0.1s ease;
-    }}
-    .pill-btn:hover {{ filter: brightness(1.15); }}
-    .pill-btn:focus-visible {{ outline: 2px solid var(--accent); outline-offset: 2px; }}
-    .health-panel {{
-      background: var(--surface-elevated);
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 14px 18px;
-      margin: -12px 0 22px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
-    }}
-    .health-panel[hidden] {{ display: none; }}
-    .health-panel-head {{
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }}
-    .health-panel-head h2 {{ font-size: 0.92rem; }}
-    .health-table td, .health-table th {{ padding: 7px 10px; font-size: 0.8rem; }}
-    .health-url {{ color: var(--accent); text-decoration: none; word-break: break-all; }}
-    .health-url:hover {{ text-decoration: underline; }}
-    .status-error {{ background: rgba(248, 113, 113, 0.18); color: var(--red); }}
-    .timestamp {{
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-variant-numeric: tabular-nums;
-    }}
-    .kpis {{
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 24px;
-    }}
-    .kpi {{
-      background: linear-gradient(180deg, var(--surface-elevated) 0%, var(--surface) 100%);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-    }}
-    .kpi .label {{
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      font-weight: 600;
-    }}
-    .kpi .val {{
-      font-size: 1.9rem;
-      font-weight: 700;
-      margin: 6px 0 2px;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.02em;
-      color: #ffffff;
-    }}
-    .kpi .sub {{ font-size: 0.8rem; color: var(--text-dim); }}
-    .kpi-accent {{ color: var(--accent) !important; }}
-    .kpi-amber {{ color: var(--amber) !important; }}
-    .kpi-teal {{ color: var(--teal) !important; }}
-    .charts-grid {{
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 26px;
-    }}
-    .panel {{
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 20px;
-      margin-bottom: 24px;
-    }}
-    .charts-grid .panel {{ margin-bottom: 0; }}
-    .panel-head {{
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }}
-    h2 {{
-      font-size: 1.05rem;
-      margin: 0;
-      letter-spacing: -0.01em;
-      color: #f8fafc;
-    }}
-    .panel-sub {{ font-size: 0.8rem; color: var(--text-muted); }}
-    .chart-svg {{ display: block; height: auto; }}
-    .brief-grid {{
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }}
-    .brief-card {{
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }}
-    .brief-top {{
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }}
-    .brief-rank {{
-      font-size: 0.72rem;
-      font-weight: 800;
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-variant-numeric: tabular-nums;
-    }}
-    .brief-date {{ margin-left: auto; font-size: 0.74rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }}
-    .brief-card h3 {{ margin: 0; font-size: 0.96rem; line-height: 1.38; }}
-    .brief-card a {{ color: #f8fafc; text-decoration: none; }}
-    .brief-card a:hover {{ color: var(--accent); text-decoration: underline; }}
-    .brief-card p {{ margin: 0; font-size: 0.84rem; color: var(--text-muted); flex: 1; }}
-    .brief-foot {{
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.74rem;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-    }}
-    .source-label {{ color: var(--text-dim); font-weight: 600; }}
-    .verified-mark {{ color: var(--green); font-weight: 600; }}
-    .chip-theme {{
-      font-size: 0.7rem;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.12);
-      color: var(--accent);
-      font-weight: 600;
-    }}
-    table {{ width: 100%; border-collapse: collapse; }}
-    th, td {{
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-      font-size: 0.88rem;
-    }}
-    th {{
-      color: var(--text-muted);
-      font-size: 0.74rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      font-weight: 600;
-    }}
-    tbody tr:last-child td {{ border-bottom: none; }}
-    .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-    .delta-pos {{ color: var(--green); font-weight: 600; }}
-    .delta-neg {{ color: var(--red); font-weight: 600; }}
-    .delta-flat {{ color: var(--text-dim); }}
-    .status {{
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-    }}
-    .status-spike {{ background: rgba(245, 158, 11, 0.18); color: var(--amber); }}
-    .status-elevated {{ background: rgba(56, 189, 248, 0.18); color: var(--accent); }}
-    .status-steady {{ background: rgba(52, 211, 153, 0.16); color: var(--green); }}
-    .status-baseline {{ background: rgba(100, 116, 139, 0.2); color: #94a3b8; }}
-    .status-no_hits {{ background: rgba(71, 85, 105, 0.22); color: #64748b; }}
-    .chart-note {{
-      margin: 10px 0 0;
-      font-size: 0.76rem;
-      color: var(--text-dim);
-      line-height: 1.45;
-    }}
-    .sentiment {{
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }}
-    .sentiment-risk_alert {{ background: rgba(248, 113, 113, 0.18); color: var(--red); }}
-    .sentiment-negative {{ background: rgba(251, 146, 60, 0.18); color: #fb923c; }}
-    .sentiment-positive {{ background: rgba(52, 211, 153, 0.16); color: var(--green); }}
-    .sentiment-neutral {{ background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }}
-    .controls {{
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-bottom: 16px;
-    }}
-    .search-row {{
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }}
-    #signal-search {{
-      flex: 1;
-      min-width: 240px;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 9px 13px;
-      font-size: 0.9rem;
-      outline: none;
-    }}
-    #signal-search:focus {{ border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }}
-    .count-badge {{
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }}
-    .pill-row {{
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }}
-    .pill-group-label {{
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-dim);
-      margin-right: 4px;
-      font-weight: 600;
-    }}
-    .filter-pill {{
-      background: var(--surface-elevated);
-      color: var(--text-muted);
-      border: 1px solid var(--border-strong);
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-size: 0.76rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }}
-    .filter-pill:hover {{ border-color: var(--accent); color: var(--text); }}
-    .filter-pill.active {{
-      background: var(--accent);
-      color: #061322;
-      border-color: var(--accent);
-      font-weight: 700;
-    }}
-    .filter-pill.pill-risk.active {{
-      background: var(--red);
-      color: #250808;
-      border-color: var(--red);
-    }}
-    .signal-list {{
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }}
-    .signal-card {{
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }}
-    .signal-card.hidden {{ display: none; }}
-    .signal-head {{
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-    }}
-    .signal-meta {{ font-size: 0.75rem; color: var(--text-dim); }}
-    .signal-card h3 {{ margin: 0; font-size: 0.96rem; line-height: 1.35; }}
-    .signal-card a {{ color: #f8fafc; text-decoration: none; }}
-    .signal-card a:hover {{ color: var(--accent); text-decoration: underline; }}
-    .signal-summary {{ margin: 0; font-size: 0.84rem; color: var(--text-muted); }}
-    .signal-tags {{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }}
-    .tag {{
-      font-size: 0.7rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-    }}
-    .tag-theme {{ background: rgba(56, 189, 248, 0.12); color: #7dd3fc; }}
-    .tag-retailer {{ background: rgba(45, 212, 191, 0.14); color: var(--teal); }}
-    .empty-note {{ color: var(--text-muted); font-style: italic; margin: 0; }}
-    footer {{
-      margin-top: 28px;
-      text-align: center;
-      font-size: 0.78rem;
-      color: var(--text-dim);
-    }}
-    @media (max-width: 960px) {{
-      .kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-      .charts-grid, .brief-grid, .signal-list {{ grid-template-columns: 1fr; }}
-    }}
-    @media (max-width: 520px) {{
-      .kpis {{ grid-template-columns: 1fr; }}
-    }}
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CPG Market Pulse</title>
+  <style>{PAGE_CSS}</style>
 </head>
 <body>
   <div class="wrap">
-    <header class="topbar">
-      <div class="brand">
-        <h1>CPG Market Pulse</h1>
-        <p>Automated retail &amp; CPG signal intelligence &mdash; public feeds only, citation-verified</p>
-      </div>
-      <div class="status-strip">
-        <span class="badge {mode_class}">{html.escape(digest['run_mode'])}</span>
-        <button type="button" id="feed-health-toggle" class="pill pill-btn {health_class}" aria-expanded="false" aria-controls="feed-health-panel">{digest['feeds_ok']}/{digest['feeds_total']} Feeds OK</button>
-        <span class="timestamp">Updated {html.escape(human_ts)}</span>
-      </div>
+    <header class="bar">
+      <strong>CPG Market Pulse</strong>
+      <span>{mode}, updated {_esc(updated)}</span>
+      <button type="button" id="feed-health-toggle"{'' if feeds_ok else ' class="warn"'} aria-expanded="false" aria-controls="feed-health-panel">{digest['feeds_ok']} of {digest['feeds_total']} feeds working</button>
     </header>
-
-    <section id="feed-health-panel" class="health-panel" aria-label="Feed Health Details" hidden>
-      <div class="health-panel-head">
-        <h2>Feed Health Details ({digest['feeds_ok']}/{digest['feeds_total']} OK)</h2>
-        <span class="panel-sub">Click pill again or press Esc to close</span>
-      </div>
-      {feed_health_panel_body}
+    <section id="feed-health-panel" aria-label="Feed status" hidden>
+        {health_body}
     </section>
-
-    <section class="kpis" aria-label="Key Performance Indicators">
-      <div class="kpi">
-        <div class="label">Current Weekly Signals (7d)</div>
-        <div class="val kpi-accent">{digest['current_7d']}</div>
-        <div class="sub">{html.escape(_fmt_delta(digest['delta']))} vs Prior week ({digest['prior_7d']})</div>
+    <main>
+      <div class="lead">
+        <h1>{_esc(lead)}{f'<br>{_esc(gap)}' if gap else ''}</h1>
+        <p>{_esc(context)}</p>
       </div>
-      <div class="kpi">
-        <div class="label">Active Spike Buckets</div>
-        <div class="val kpi-amber">{digest['spike_buckets']}</div>
-        <div class="sub">{html.escape(spike_sub)}</div>
+      <section aria-label="Stories by theme, last 7 days">
+      <div class="keys" role="group" aria-label="Filter by tone">{tone_keys}</div>
+      {render_shelf(digest, current)}
+      <p class="note">Each block is one story from the last 7 days. Select a block to read it, or a price tag to filter the page. A story that covers two themes sits on both shelves, so shelf counts can add up to more than the total.</p>
+      </section>
+      <div class="two">
+        <section>
+          <h2>Three to watch</h2>
+          <ol class="watch">{watch_html}
+          </ol>
+          <p class="note">{method} {ver['verified_count']} of {ver['checked_count']} links match a stored story.</p>
+        </section>
+        <section>
+          <h2>Retailers in the news</h2>
+          <ul class="rets">{retailer_rows}
+          </ul>
+          {unnamed_note}
+        </section>
       </div>
-      <div class="kpi">
-        <div class="label">Top Mentioned Retailer</div>
-        <div class="val kpi-teal">{html.escape(digest['top_retailer']['name'])}</div>
-        <div class="sub">{html.escape(top_retailer_sub)}</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Total Deduplicated Archive</div>
-        <div class="val">{digest['total_items']}</div>
-        <div class="sub">{digest['sentiments']['risk_alert']} risk alerts &middot; {untagged_count} untagged</div>
-      </div>
-    </section>
-
-    <section class="charts-grid">
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Bucket Volume (Current 7d vs Prior 7d)</h2>
-          <span class="panel-sub">Inline SVG &middot; Velocity status</span>
+      <section id="list">
+        <div class="tools">
+          <h2>All stories</h2>
+          <input type="search" id="signal-search" placeholder="Search stories" aria-label="Search stories">
+          <select id="source" aria-label="Source"><option value="">Every source</option>{source_options}</select>
         </div>
-        {bucket_svg}
-        <p class="chart-note">Share of Voice % is computed over total Current 7d signals ({digest['current_7d']}). Total bucket hits ({bucket_hit_total}) may exceed or fall below 100% due to multi-tagging or untagged general stories ({untagged_count} in archive).</p>
-      </div>
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Retailer Mentions Leaderboard</h2>
-          <span class="panel-sub">Word-boundary matched entities</span>
-        </div>
-        {retailer_svg}
-        <p class="chart-note">Tracking 7 major U.S. grocery, mass, club, and value retailers (Walmart, Amazon, Costco, Kroger, Target, Aldi, Dollar General). A value of 0 indicates no headline/summary mentions matched this period, not missing tracking.</p>
-      </div>
-    </section>
-
-    <section class="panel" aria-label="Executive Intelligence Brief">
-      <div class="panel-head">
-        <h2>Executive Intelligence Brief &mdash; Top 3 Signals to Watch</h2>
-        <span class="pill pill-ok">{ver['verified_count']}/{ver['checked_count']} Verified</span>
-      </div>
-      <p class="panel-sub" style="margin: 0 0 12px;">{html.escape(digest['synthesis_note'])}</p>
-      <div class="brief-grid">
-        {brief_cards}
-      </div>
-    </section>
-
-    <section class="panel" aria-label="Theme Bucket Table">
-      <div class="panel-head">
-        <h2>Theme Bucket Velocity Breakdown</h2>
-        <span class="panel-sub">Share of voice % computed over Current 7d signals</span>
-      </div>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Bucket</th>
-              <th class="num">Current 7d</th>
-              <th class="num">Prior 7d</th>
-              <th class="num">Delta</th>
-              <th class="num">SOV %</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>{bucket_rows}
-          </tbody>
-        </table>
-      </div>
-      <p class="chart-note">Share of Voice % is computed over total Current 7d signals ({digest['current_7d']}). Total bucket hits ({bucket_hit_total}) may exceed or fall below 100% due to multi-tagging or untagged general stories ({untagged_count} in archive).</p>
-    </section>
-
-    <section class="panel" aria-label="Interactive Signal Feed">
-      <div class="panel-head">
-        <h2>Interactive Signal Feed</h2>
-        <span class="count-badge" id="result-count">{digest['total_items']} of {digest['total_items']} shown</span>
-      </div>
-      <div class="controls">
-        <div class="search-row">
-          <input type="search" id="signal-search" placeholder="Search headlines, summaries, retailers, or themes..." aria-label="Search signals">
-          <button type="button" class="filter-pill active" id="reset-filters" data-filter-type="all" data-filter-val="all">All Signals</button>
-          <button type="button" class="filter-pill pill-risk" data-filter-type="sentiment" data-filter-val="risk_alert">Risk Alert ({digest['sentiments']['risk_alert']})</button>
-          <button type="button" class="filter-pill" data-filter-type="untagged" data-filter-val="untagged">Untagged / General ({untagged_count})</button>
-        </div>
-        <div class="pill-row">
-          <span class="pill-group-label">Themes:</span>
-          {theme_pills}
-        </div>
-        {f'<div class="pill-row"><span class="pill-group-label">Retailers:</span>{retailer_pills}</div>' if retailer_pills else ''}
-        <div class="pill-row">
-          <span class="pill-group-label">Sources:</span>
-          {source_pills}
-        </div>
-      </div>
-      <div class="signal-list" id="signal-list">
-        {feed_html}
-      </div>
-    </section>
-
-    <footer>
-      CPG Market Pulse &middot; Self-contained offline-ready report (zero external CDN dependencies) &middot; Public RSS data only
-    </footer>
+        <p id="status"><span id="count" aria-live="polite"></span><button type="button" id="clear" hidden>Clear filters</button></p>{''.join(days)}
+      </section>
+    </main>
+    <footer class="note">Built from public RSS feeds only. This page works offline.</footer>
   </div>
-
-  <script>
-    (function () {{
-      var searchInput = document.getElementById("signal-search");
-      var pills = Array.prototype.slice.call(document.querySelectorAll(".filter-pill"));
-      var cards = Array.prototype.slice.call(document.querySelectorAll(".signal-card"));
-      var countEl = document.getElementById("result-count");
-      var activeType = "all";
-      var activeVal = "all";
-
-      function applyFilters() {{
-        var q = (searchInput.value || "").trim().toLowerCase();
-        var shown = 0;
-        cards.forEach(function (card) {{
-          var matchFilter = true;
-          if (activeType === "theme") {{
-            var themes = (card.getAttribute("data-themes") || "").split(",");
-            matchFilter = themes.indexOf(activeVal) !== -1;
-          }} else if (activeType === "retailer") {{
-            var rets = (card.getAttribute("data-retailers") || "").split(",");
-            matchFilter = rets.indexOf(activeVal) !== -1;
-          }} else if (activeType === "source") {{
-            matchFilter = (card.getAttribute("data-source") || "") === activeVal;
-          }} else if (activeType === "sentiment") {{
-            matchFilter = (card.getAttribute("data-sentiment") || "") === activeVal;
-          }} else if (activeType === "untagged") {{
-            matchFilter = !(card.getAttribute("data-themes") || "").trim();
-          }}
-          var matchSearch = !q || (card.getAttribute("data-search") || "").indexOf(q) !== -1;
-          if (matchFilter && matchSearch) {{
-            card.classList.remove("hidden");
-            shown += 1;
-          }} else {{
-            card.classList.add("hidden");
-          }}
-        }});
-        if (countEl) {{
-          countEl.textContent = shown + " of " + cards.length + " shown";
-        }}
-      }}
-
-      pills.forEach(function (pill) {{
-        pill.addEventListener("click", function () {{
-          pills.forEach(function (p) {{ p.classList.remove("active"); }});
-          pill.classList.add("active");
-          activeType = pill.getAttribute("data-filter-type") || "all";
-          activeVal = pill.getAttribute("data-filter-val") || "all";
-          applyFilters();
-        }});
-      }});
-
-      if (searchInput) {{
-        searchInput.addEventListener("input", applyFilters);
-      }}
-
-      var healthToggle = document.getElementById("feed-health-toggle");
-      var healthPanel = document.getElementById("feed-health-panel");
-      if (healthToggle && healthPanel) {{
-        function setHealthOpen(open) {{
-          healthPanel.hidden = !open;
-          healthToggle.setAttribute("aria-expanded", open ? "true" : "false");
-        }}
-        healthToggle.addEventListener("click", function () {{
-          setHealthOpen(healthPanel.hidden);
-        }});
-        document.addEventListener("keydown", function (ev) {{
-          if (ev.key === "Escape" && !healthPanel.hidden) {{
-            setHealthOpen(false);
-            healthToggle.focus();
-          }}
-        }});
-      }}
-    }})();
-  </script>
+  <div id="tip" role="tooltip" hidden></div>
+  <div id="pop" hidden><span id="pop-text"></span><button type="button" id="pop-see">See them</button><button type="button" id="pop-clear">Clear</button></div>
+  <script>{PAGE_JS}</script>
 </body>
 </html>
 """
