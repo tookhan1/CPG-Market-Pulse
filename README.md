@@ -2,6 +2,8 @@
 
 Automated CPG and retail market signal pipeline built with Python and SQLite. Ingests public retail/CPG RSS feeds, deduplicates syndicated stories, tags commercial themes and retailers, verifies every executive brief citation against SQLite, and outputs a self-contained store-shelf HTML dashboard alongside Markdown and CSV exports.
 
+**Live dashboard:** https://tookhan1.github.io/CPG-Market-Pulse-Agent/
+
 > Uses public RSS feeds or offline sample fixtures only. No API keys or proprietary data required.
 
 ## What It Does
@@ -64,18 +66,18 @@ Optional AI executive summary hook: set `GEMINI_API_KEY` and pass `--mode gemini
 
 | Bucket | Current 7d | Prior 7d | Delta | Share of Voice %* |
 | :--- | :---: | :---: | :---: | :---: |
-| Consumer Demand | 10 | 0 | +10 | 25.6% |
 | Supply Chain | 8 | 0 | +8 | 20.5% |
-| Promo | 4 | 0 | +4 | 10.3% |
-| Pricing | 3 | 0 | +3 | 7.7% |
+| Consumer Demand | 3 | 0 | +3 | 7.7% |
+| Promo | 3 | 0 | +3 | 7.7% |
 | Tariffs & Trade | 3 | 0 | +3 | 7.7% |
+| Pricing | 2 | 0 | +2 | 5.1% |
 | Private Label | 0 | 0 | 0 | 0.0% |
 
-*Share of voice % is computed over total Current 7d signals (39). Total bucket hits (28, or 71.8%) differ from 39 because articles may match multiple buckets or none.*
+*Share of voice % is computed over total Current 7d signals (39). Total bucket hits (19, or 48.7%) differ from 39 because articles may match multiple buckets or none.*
 
 ### Summary Modes: Deterministic Fallback vs. Optional Gemini API
 - **Default (Deterministic Fallback — Active):** Runs with zero API keys and zero cost. Uses rule-based Python logic to select and summarize the Top 3 signals, producing identical, 100% reproducible outputs every time on the same input data.
-- **Optional (Live Gemini Synthesis):** Uses the Google AI Studio free tier (`GEMINI_API_KEY`, no credit card required) to generate richer prose summaries for the Executive Intelligence Brief while enforcing the same `3/3 VERIFIED` citation gate. To enable it in GitHub Actions:
+- **Optional (Live Gemini Synthesis):** Uses the Google AI Studio free tier (`GEMINI_API_KEY`, no credit card required) to generate richer prose summaries for the Executive Intelligence Brief while enforcing the same citation gate (shown on the page as `3 of 3 links match a stored story`). To enable it in GitHub Actions:
   1. Generate a free key in Google AI Studio.
   2. In this repo, go to **Settings → Secrets and variables → Actions → New repository secret**.
   3. Set Name to `GEMINI_API_KEY`, paste your key, and save.
@@ -87,7 +89,7 @@ Optional AI executive summary hook: set `GEMINI_API_KEY` and pass `--mode gemini
 - `outputs/signals_latest.csv` - Analysis-ready flat export
 
 ## Daily Automation (Optional)
-- **GitHub Actions + Pages:** Uses `.github/workflows/daily_pulse.yml` with `pages: write` and `id-token: write`. Enable **Settings -> Pages -> Source: GitHub Actions**, then trigger the first publish via **Actions -> Daily CPG Market Pulse -> Run workflow**. Runs daily on schedule (`0 12 * * *` UTC).
+- **GitHub Actions + Pages:** Uses `.github/workflows/daily_pulse.yml` with `pages: write` and `id-token: write`. Enable **Settings -> Pages -> Source: GitHub Actions**, then trigger the first publish via **Actions -> Daily CPG Market Pulse -> Run workflow**. Publishes on every push to `main` and daily on schedule (`0 12 * * *` UTC).
 - **Local Windows Task Scheduler (7:00 AM daily):**
 ```powershell
 schtasks /Create /SC DAILY /TN "CPGMarketPulseAgent" /TR "C:\projects\market-pulse\run_pulse.bat" /ST 07:00 /F
