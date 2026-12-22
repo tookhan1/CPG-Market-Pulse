@@ -286,11 +286,11 @@ def test_build_digest_outputs(tmp_path: Path) -> None:
     assert "## Retailer Mentions Leaderboard" in md_text
     assert "Top 3 Signals to Watch" in md_text
 
-    # Verify dark-slate self-contained dashboard with inline SVGs and interactive JS
-    assert "<svg" in html_text
-    assert "OFFLINE FIXTURE" in html_text
-    assert "Bucket Volume (Current 7d vs Prior 7d)" in html_text
-    assert "Retailer Mentions Leaderboard" in html_text
+    # Verify self-contained store-shelf dashboard with interactive JS
+    assert 'class="shelf"' in html_text
+    assert "Offline sample" in html_text
+    assert "Three to watch" in html_text
+    assert "Retailers in the news" in html_text
     assert "signal-search" in html_text
     assert "https://cdn." not in html_text.lower()
     assert "publix" not in html_text.lower()
@@ -353,8 +353,9 @@ def test_retailer_tie_break_and_display() -> None:
 
     html_out = build_digest.render_html(digest)
     md_out = build_digest.render_markdown(digest)
-    assert "3-way tie (1)" in html_out
-    assert "Amazon, Kroger, Walmart" in html_out
+    for name in ("Amazon", "Kroger", "Walmart"):
+        assert f'data-k="retailer" data-v="{name}"' in html_out
+    assert "Tracked but not named this week: Aldi." in html_out
     assert "3-way tie (1)" in md_out
     assert "Amazon, Kroger, Walmart" in md_out
 
@@ -386,7 +387,10 @@ def test_cold_start_baseline_rule() -> None:
     assert "SPIKE" not in by_name.values()
 
     html_out = build_digest.render_html(digest)
-    assert "Cold-start baseline (awaiting prior 7d history)" in html_out
+    assert "This is the first week on file" in html_out
+    assert "No prior week yet" in html_out
+    assert ">Spike<" not in html_out
+    assert "Pricing leads this week with 4 of 4 stories.<br>Promo has none." in html_out
 
 
 def test_sentiment_tightening_and_private_label_expansion() -> None:
@@ -478,8 +482,9 @@ def test_untagged_count_and_no_publix_references() -> None:
 
     html_out = build_digest.render_html(digest)
     md_out = build_digest.render_markdown(digest)
-    assert "Untagged / General (2)" in html_out
-    assert "multi-tagging" in html_out.lower()
+    assert 'data-v="none" data-n="No theme"' in html_out
+    assert html_out.count('data-theme="none"') == 2
+    assert "sits on both shelves" in html_out
     assert "multi-tagging" in md_out.lower()
 
     for rel in ("configs/feeds.json", "src/analyze_signals.py", "src/build_digest.py"):
@@ -536,28 +541,72 @@ def test_ux_clarifications_feed_health_panel_and_copy() -> None:
     html_out = build_digest.render_html(digest)
     md_out = build_digest.render_markdown(digest)
 
-    # 1. Clickable feed-health toggle + panel with URL, status badge, item count, friendly UTC, Esc handler
+    # 1. Clickable feed-health toggle + panel with URL, status, item count, friendly UTC, Esc handler
+    assert "1 of 2 feeds working" in html_out
     assert 'id="feed-health-toggle"' in html_out
     assert 'id="feed-health-panel"' in html_out
     assert "https://www.retaildive.com/feeds/news/" in html_out
-    assert "Dec 19, 2026 · 21:30 UTC" in html_out
+    assert "Dec 19, 2026, 21:30 UTC" in html_out
     assert ">OK<" in html_out
-    assert ">ERROR<" in html_out
+    assert ">Failed<" in html_out
     assert "Escape" in html_out
 
     # 2. Clearer KPI & synthesis wording
-    assert "Current Weekly Signals (7d)" in html_out
-    assert "+1 vs Prior week (0)" in html_out
     assert "Current Weekly Signals (7d)" in md_out
     assert "+1 vs Prior week (0)" in md_out
-    assert "Synthesis: Deterministic rules (optional GEMINI_API_KEY not configured)" in html_out
+    assert "Synthesis: Deterministic rules (optional GEMINI_API_KEY not configured)" in md_out
+    assert "Gemini was not used for this run." in html_out
 
-    # 3. Retailer tracking footnote
-    assert (
-        "Tracking 7 major U.S. grocery, mass, club, and value retailers "
-        "(Walmart, Amazon, Costco, Kroger, Target, Aldi, Dollar General). "
-        "A value of 0 indicates no headline/summary mentions matched this period, not missing tracking."
-    ) in html_out
+    # 3. Retailers with no mentions are listed as tracked, not silently dropped
+    assert "Tracked but not named this week:" in html_out
+    assert "Dollar General" in html_out
     assert "https://cdn." not in html_out.lower()
     assert "publix" not in html_out.lower()
 
+
+def _digest(items: list[dict], as_of: datetime, **config) -> dict:
+    base = {"keyword_buckets": {"pricing": ["price"], "promo": ["coupon"]}, "retailer_entities": {}}
+    return analyze_signals.analyze_dataset(items=items, config={**base, **config}, as_of=as_of)
+
+
+def _item(n: int, title: str, published: str) -> dict:
+    return {
+        "title": title,
+        "summary": "",
+        "link": f"https://example.com/{n}",
+        "source": "retail_dive",
+        "published_utc": published,
+    }
+
+
+def test_dashboard_shows_prior_week_and_spike() -> None:
+    as_of = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    items = [_item(i, f"Price move {i}", "2026-12-18T10:00:00Z") for i in range(4)]
+    items.append(_item(9, "Price move earlier", "2026-12-08T10:00:00Z"))
+    html_out = build_digest.render_html(_digest(items, as_of))
+    assert "Was 1 last week" in html_out
+    assert html_out.count(">Spike<") == 1
+    assert "4 stories this week, up 3 from 1 last week." in html_out
+    # Prior-week stories are listed but never placed on this week's shelf
+    assert html_out.count('class="story"') == 5
+    assert html_out.count("data-tip=") == 4
+
+
+def test_dashboard_handles_empty_and_undated_data() -> None:
+    as_of = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    empty = build_digest.render_html(_digest([], as_of))
+    assert "No stories in the last 7 days." in empty
+    assert "No stories to rank yet." in empty
+
+    undated = build_digest.render_html(_digest([_item(1, "Price move", "")], as_of))
+    assert "Undated" in undated
+
+
+def test_dashboard_escapes_and_tolerates_unknown_tone() -> None:
+    as_of = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    digest = _digest([_item(1, '<script>x</script> "price"', "2026-12-18T10:00:00Z")], as_of)
+    # Gemini may return a tone outside the known set
+    digest["executive_brief"][0]["sentiment"] = 'mixed" onload="x'
+    html_out = build_digest.render_html(digest)
+    assert "<script>x" not in html_out
+    assert "onload=" not in html_out
