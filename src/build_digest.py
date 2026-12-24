@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import sqlite3
 import sys
+from urllib.parse import quote
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SRC_DIR = Path(__file__).resolve().parent
@@ -426,6 +427,15 @@ def write_csv(digest: dict, csv_path: Path) -> Path:
     return csv_path
 
 
+# Browser tab icon: story blocks on a shelf, on price-tag yellow. Embedded so the page stays one file.
+PAGE_ICON = "data:image/svg+xml," + quote(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+    '<rect width="16" height="16" rx="3" fill="#FFD92E"/>'
+    '<g fill="#12372A"><rect x="2" y="2" width="5" height="4" rx=".5"/>'
+    '<rect x="2" y="7" width="5" height="4" rx=".5"/><rect x="2" y="12" width="12" height="2"/></g>'
+    '<rect x="9" y="7" width="5" height="4" rx=".5" fill="#D23240"/></svg>'
+)
+
 PAGE_CSS = """
 :root{--floor:#EDF1F0;--ink:#12372A;--ink2:#48635A;--rail:#B9C5C1;--rail-d:#8C9D97;--line:#D2DBD8;--tag:#FFD92E;--white:#fff;--hover:#DFE6E4;--press:#12372A;--press-ink:#fff;--focus:#1B6FA8;--warn:#B3122A;color-scheme:light;
 --risk:#B3122A;--neg:#D9780F;--pos:#1B6FA8;--neu:#A3B1AC;
@@ -690,6 +700,7 @@ def render_html(digest: dict) -> str:
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CPG Market Pulse</title>
+  <link rel="icon" type="image/svg+xml" href="{PAGE_ICON}">
   <script>try{{if(localStorage.getItem('market-pulse-mode')==='dark')document.documentElement.dataset.mode='dark'}}catch(e){{}}</script>
   <style>{PAGE_CSS}</style>
 </head>

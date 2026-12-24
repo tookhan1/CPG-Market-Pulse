@@ -3,10 +3,13 @@
 import csv
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 import sqlite3
 import subprocess
 import sys
 from unittest.mock import MagicMock, patch
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 import requests
 
@@ -590,6 +593,15 @@ def test_dashboard_shows_prior_week_and_spike() -> None:
     # Prior-week stories are listed but never placed on this week's shelf
     assert html_out.count('class="story"') == 5
     assert html_out.count("data-tip=") == 4
+
+
+def test_dashboard_has_embedded_tab_icon() -> None:
+    html_out = build_digest.render_html(_digest([], datetime(2026, 12, 19, tzinfo=timezone.utc)))
+    match = re.search(r'<link rel="icon" type="image/svg\+xml" href="data:image/svg\+xml,([^"]+)">', html_out)
+    assert match, "icon must be embedded so the page stays a single file"
+    # A malformed SVG or an unescaped '#' silently shows no icon
+    assert "#" not in match.group(1)
+    assert ElementTree.fromstring(unquote(match.group(1))).tag.endswith("svg")
 
 
 def test_dashboard_dark_mode_toggle() -> None:

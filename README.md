@@ -11,7 +11,7 @@ Automated CPG and retail market signal pipeline built with Python and SQLite. In
 - **Canonical deduplication:** Strips `utm_*` tracking parameters and fragments plus normalizes title fingerprints to block syndicated duplicates across feeds.
 - **Theme & retailer tagging:** Maps signals across 6 commercial buckets (`pricing`, `promo`, `private_label`, `supply_chain`, `consumer_demand`, `tariffs_trade`), 7 major retailers (Walmart, Target, Kroger, Costco, Aldi, Amazon, Dollar General), and deterministic signal flags (`risk_alert`, `positive`, `negative`, `neutral`).
 - **Citation verifier gate:** Ensures every headline and link in the Top 3 Executive Intelligence Brief exists in the current SQLite dataset before publishing.
-- **Zero-CDN interactive dashboard:** Generates a single-file HTML dashboard that shows the week as a store shelf: one block per story, one price tag per theme. Search and the theme, retailer, tone, and source filters combine. Also writes `daily_pulse.md` and `signals_latest.csv`.
+- **Zero-CDN interactive dashboard:** Generates a single-file HTML dashboard that shows the week as a store shelf: one block per story, one price tag per theme. Search and the theme, retailer, tone, and source filters combine, and a dark mode button remembers your choice. Also writes `daily_pulse.md` and `signals_latest.csv`.
 
 ## Architecture
 ```text
@@ -84,7 +84,7 @@ Optional AI executive summary hook: set `GEMINI_API_KEY` and pass `--mode gemini
   4. Trigger **Actions → Daily CPG Market Pulse → Run workflow**.
 
 ## Outputs
-- `outputs/daily_pulse.html` - Self-contained store-shelf dashboard (story blocks by theme, search, combinable filters)
+- `outputs/daily_pulse.html` - Self-contained store-shelf dashboard (story blocks by theme, search, combinable filters, dark mode)
 - `outputs/daily_pulse.md` - GitHub-readable Markdown briefing
 - `outputs/signals_latest.csv` - Analysis-ready flat export
 
