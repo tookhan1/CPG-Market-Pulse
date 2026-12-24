@@ -1,8 +1,8 @@
-# CPG-Market-Pulse-Agent
+# CPG Market Pulse
 
 Automated CPG and retail market signal pipeline built with Python and SQLite. Ingests public retail/CPG RSS feeds, deduplicates syndicated stories, tags commercial themes and retailers, verifies every executive brief citation against SQLite, and outputs a self-contained store-shelf HTML dashboard alongside Markdown and CSV exports.
 
-**Live dashboard:** https://tookhan1.github.io/CPG-Market-Pulse-Agent/
+**Live dashboard:** https://tookhan1.github.io/CPG-Market-Pulse/
 
 > Uses public RSS feeds or offline sample fixtures only. No API keys or proprietary data required.
 
@@ -92,9 +92,9 @@ Optional AI executive summary hook: set `GEMINI_API_KEY` and pass `--mode gemini
 - **GitHub Actions + Pages:** Uses `.github/workflows/daily_pulse.yml` with `pages: write` and `id-token: write`. Enable **Settings -> Pages -> Source: GitHub Actions**, then trigger the first publish via **Actions -> Daily CPG Market Pulse -> Run workflow**. Publishes on every push to `main` and daily on schedule (`0 12 * * *` UTC).
 - **Local Windows Task Scheduler (7:00 AM daily):**
 ```powershell
-schtasks /Create /SC DAILY /TN "CPGMarketPulseAgent" /TR "C:\projects\market-pulse\run_pulse.bat" /ST 07:00 /F
+schtasks /Create /SC DAILY /TN "CPGMarketPulse" /TR "C:\projects\market-pulse\run_pulse.bat" /ST 07:00 /F
 ```
 To remove the local task later:
 ```powershell
-schtasks /Delete /TN "CPGMarketPulseAgent" /F
+schtasks /Delete /TN "CPGMarketPulse" /F
 ```

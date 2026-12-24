@@ -1,4 +1,4 @@
-# cpg-market-pulse-agent
+# cpg-market-pulse
 
 Minimal CPG/retail news & public signal digest agent.
 

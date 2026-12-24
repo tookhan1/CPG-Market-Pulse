@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 if not exist "logs" mkdir "logs"
 
-echo [%date% %time%] Starting cpg-market-pulse-agent >> "logs\pulse.log"
+echo [%date% %time%] Starting cpg-market-pulse >> "logs\pulse.log"
 
 ".venv\Scripts\python.exe" "src\fetch_feeds.py" >> "logs\pulse.log" 2>&1
 if errorlevel 1 (
@@ -18,5 +18,5 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [%date% %time%] Completed cpg-market-pulse-agent successfully >> "logs\pulse.log"
+echo [%date% %time%] Completed cpg-market-pulse successfully >> "logs\pulse.log"
 endlocal
