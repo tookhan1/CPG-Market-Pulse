@@ -218,3 +218,7 @@ outputs/                            An example of the finished files
 - [Retail QBR Builder](https://github.com/tookhan1/Retail-QBR-Builder): turns three retail CSVs into a checked business review
 - [CPG Promo Lift & Margin Simulator](https://github.com/tookhan1/Promo-Lift-Simulator): what a promotion does to units, margin and profit
 - [All projects](https://tookhan1.github.io/AnalyticsPortfolio/): my analytics portfolio
+
+## License
+
+[MIT](LICENSE). You are welcome to use the code, change it and share it. The license covers this project only, not the news stories it links to.
